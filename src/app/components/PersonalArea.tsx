@@ -5,7 +5,7 @@ import { CustomSelect } from './CustomSelect';
 import { DatePicker } from './DatePicker';
 import { DateTimePicker } from './DateTimePicker';
 import { SystemIcon } from './SystemIcon';
-import { NoPermissionsState, type NoPermVariant } from './NoPermissionsState';
+import { NoPermissionsState, type NoPermVariant, type NoPermScenario } from './NoPermissionsState';
 import { TableDesignModal, fieldShapeOf, fieldTypeOf, FIELD_TYPE_LABELS, type FieldDataType, type FieldDesign } from './TableDesignModal';
 
 // Type badge (icon + colour) for source-field chips
@@ -1636,7 +1636,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
   );
 }
 
-export function PersonalArea({ hasPermissions = true, noPermVariant = 1 }: { hasPermissions?: boolean; noPermVariant?: NoPermVariant } = {}) {
+export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env', noPermVariant = 1 }: { hasPermissions?: boolean; noPermScenario?: NoPermScenario; noPermVariant?: NoPermVariant } = {}) {
   const [activeCard, setActiveCard] = useState<'templates' | 'signatures' | 'lists'>('templates');
   const [activeSubTab, setActiveSubTab] = useState<'my-templates' | 'deleted'>('my-templates');
   const [deletedTemplates, setDeletedTemplates] = useState([{ id: 'del-1', name: 'תבנית ישנה שנמחקה' }]);
@@ -2087,7 +2087,7 @@ export function PersonalArea({ hasPermissions = true, noPermVariant = 1 }: { has
           {/* Main section */}
           <div className="flex-1 flex flex-col">
             {!hasPermissions ? (
-              <NoPermissionsState variant={noPermVariant} onRequestAccess={() => setShowEnvRequestModal(true)} />
+              <NoPermissionsState scenario={noPermScenario} variant={noPermVariant} onRequestEnvironment={() => setShowEnvRequestModal(true)} />
             ) : (
             <>
             <div className="grid grid-cols-3 gap-4 mb-6">
