@@ -1,0 +1,38 @@
+# One mutation per tree type. One item, one DB transaction.
+
+input MoveNodeInput {
+  nodeId: ID!
+  toParentId: ID!
+  afterId: ID              # null = first in the list
+  expectedVersion: Int     # optional: reject if the target parent changed (concurrent editing)
+}
+
+# Every parent type that holds a reorderable list implements this.
+interface ReorderParent {
+  id: ID!
+  version: Int!
+}
+# type Template implements ReorderParent { ... topics: [Topic!]! }
+# type Topic    implements ReorderParent { ... sections: [Section!]! }
+# type Section  implements ReorderParent { ... subsections: [Subsection!]! }
+
+type MoveNodePayload {
+  parents: [ReorderParent!]!   # the source parent and, when different, the target parent,
+                               # each with { id version <children list> { id } } in the FINAL order
+}
+
+type Mutation {
+  moveTemplateNode(input: MoveNodeInput!): MoveNodePayload!
+}
+
+# Transaction, in order:
+# 1. Lock the source and target parent rows (SELECT ... FOR UPDATE).
+# 2. The item and the parent exist, belong to the same tree, and the user may edit both.
+# 3. The target parent is the same level as the source parent (never change level).
+# 4. Moving to another parent is allowed for this tree type.
+# 5. afterId is null or a current child of the target parent.
+# 6. If expectedVersion is set, it equals the target parent's version.
+# 7. Rewrite positions of the affected parents only, bump their version, commit.
+#
+# Errors (extensions.code): INVALID_MOVE | NOT_FOUND | FORBIDDEN | CONFLICT
+# Apollo cache config: possibleTypes: { ReorderParent: ['Template', 'Topic', 'Section'] }
