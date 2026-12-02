@@ -5,6 +5,7 @@ import { CustomSelect } from './CustomSelect';
 import { DatePicker } from './DatePicker';
 import { DateTimePicker } from './DateTimePicker';
 import { SystemIcon } from './SystemIcon';
+import { NoPermissionsState, type NoPermVariant } from './NoPermissionsState';
 import { TableDesignModal, fieldShapeOf, fieldTypeOf, FIELD_TYPE_LABELS, type FieldDataType, type FieldDesign } from './TableDesignModal';
 
 // Type badge (icon + colour) for source-field chips
@@ -1635,93 +1636,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
   );
 }
 
-/* ── Empty state: user has no permissions in the personal area ── */
-function NoPermissionsState({ onRequestAccess }: { onRequestAccess: () => void }) {
-  const locked = [
-    { Icon: FileText, label: 'תבניות', desc: 'יצירה וניהול תבניות פקודה' },
-    { Icon: PenLine, label: 'חתימות', desc: 'חתימות מאשר, מפיץ ואישיות' },
-    { Icon: UserCog, label: 'רשימות תפוצה', desc: 'ניהול נמענים להפצה' },
-  ];
-  const steps = [
-    'פנה למנהל הסביבה בארגון שלך לקבלת הרשאות',
-    'או שלח בקשה לפתיחת סביבה משלך',
-    'לאחר האישור, התבניות, החתימות והרשימות יופיעו כאן',
-  ];
-  return (
-    <div className="flex-1 flex items-center justify-center">
-      <style>{`
-        @keyframes np-float { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-6px) } }
-        @keyframes np-pulse { 0% { transform: scale(.85); opacity:.55 } 100% { transform: scale(1.35); opacity:0 } }
-      `}</style>
-      <div className="w-full rounded-3xl border border-[#E8E8E8] bg-white/70 backdrop-blur-md shadow-sm px-10 py-12 flex flex-col items-center text-center">
-        {/* Illustration */}
-        <div className="relative w-44 h-36 mb-6">
-          <div className="absolute inset-0 flex items-center justify-center">
-            <span className="absolute w-24 h-24 rounded-full bg-[#1B3A6B]/10" style={{ animation: 'np-pulse 2.6s ease-out infinite' }} />
-            <span className="absolute w-28 h-28 rounded-full border border-dashed border-[#1B3A6B]/20" />
-            <div className="relative w-20 h-20 rounded-full bg-gradient-to-br from-[#24497F] to-[#1B3A6B] shadow-lg flex items-center justify-center">
-              <Lock className="w-9 h-9 text-white" strokeWidth={1.75} />
-            </div>
-          </div>
-          {[
-            { Icon: FileText, cls: 'top-1 right-0', delay: '0s' },
-            { Icon: PenLine, cls: 'bottom-1 right-3', delay: '.8s' },
-            { Icon: UserCog, cls: 'top-6 left-0', delay: '1.6s' },
-          ].map(({ Icon, cls, delay }, i) => (
-            <div key={i} className={`absolute ${cls} w-10 h-10 rounded-xl bg-white border border-gray-200 shadow-sm flex items-center justify-center`}
-              style={{ animation: `np-float 3.4s ease-in-out ${delay} infinite` }}>
-              <Icon className="w-5 h-5 text-gray-300" strokeWidth={1.5} />
-            </div>
-          ))}
-        </div>
-
-        <h2 className="text-xl font-bold text-gray-900 mb-2">אין לך הרשאות לצפייה באיזור זה</h2>
-        <p className="text-sm text-gray-500 max-w-md leading-relaxed mb-8">
-          התבניות, החתימות ורשימות התפוצה זמינות רק למשתמשים בעלי הרשאות מתאימות.
-          כרגע לא שויכו לחשבונך הרשאות, ולכן אין תוכן להצגה.
-        </p>
-
-        {/* Locked features */}
-        <div className="grid grid-cols-3 gap-4 w-full max-w-2xl mb-8">
-          {locked.map(({ Icon, label, desc }) => (
-            <div key={label} className="relative rounded-2xl border border-[#E0E0E0] bg-gray-50/60 px-4 py-5 flex flex-col items-center gap-2 select-none">
-              <span className="absolute top-2.5 left-2.5 w-6 h-6 rounded-full bg-white border border-gray-200 flex items-center justify-center">
-                <Lock className="w-3 h-3 text-gray-400" />
-              </span>
-              <Icon className="w-7 h-7 text-gray-300" strokeWidth={1.5} />
-              <span className="text-sm font-medium text-gray-400">{label}</span>
-              <span className="text-[11px] text-gray-400/80 leading-snug">{desc}</span>
-            </div>
-          ))}
-        </div>
-
-        {/* How to get access */}
-        <div className="w-full max-w-2xl rounded-2xl bg-[#1B3A6B]/[0.04] border border-[#1B3A6B]/10 px-6 py-5 text-right mb-8">
-          <div className="flex items-center gap-2 mb-3">
-            <Info className="w-4 h-4 text-[#1B3A6B]" />
-            <span className="text-sm font-semibold text-[#1B3A6B]">איך מקבלים גישה?</span>
-          </div>
-          <ol className="space-y-2.5">
-            {steps.map((s, i) => (
-              <li key={i} className="flex items-center gap-3">
-                <span className="w-6 h-6 rounded-full bg-white border border-[#1B3A6B]/20 text-[11px] font-semibold text-[#1B3A6B] flex items-center justify-center flex-shrink-0">{i + 1}</span>
-                <span className="text-sm text-gray-700">{s}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <button onClick={onRequestAccess}
-          className="flex items-center gap-2 px-6 py-2.5 bg-[#1B3A6B] text-white rounded-xl text-sm font-medium hover:bg-[#152e54] transition-colors shadow-md">
-          <Send className="w-4 h-4" />
-          <span>שלח בקשה לסביבה</span>
-        </button>
-      </div>
-    </div>
-  );
-}
-
-export function PersonalArea({ hasPermissions = true }: { hasPermissions?: boolean } = {}) {
+export function PersonalArea({ hasPermissions = true, noPermVariant = 1 }: { hasPermissions?: boolean; noPermVariant?: NoPermVariant } = {}) {
   const [activeCard, setActiveCard] = useState<'templates' | 'signatures' | 'lists'>('templates');
   const [activeSubTab, setActiveSubTab] = useState<'my-templates' | 'deleted'>('my-templates');
   const [deletedTemplates, setDeletedTemplates] = useState([{ id: 'del-1', name: 'תבנית ישנה שנמחקה' }]);
@@ -2172,7 +2087,7 @@ export function PersonalArea({ hasPermissions = true }: { hasPermissions?: boole
           {/* Main section */}
           <div className="flex-1 flex flex-col">
             {!hasPermissions ? (
-              <NoPermissionsState onRequestAccess={() => setShowEnvRequestModal(true)} />
+              <NoPermissionsState variant={noPermVariant} onRequestAccess={() => setShowEnvRequestModal(true)} />
             ) : (
             <>
             <div className="grid grid-cols-3 gap-4 mb-6">
