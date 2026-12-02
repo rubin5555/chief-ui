@@ -1,10 +1,12 @@
-import { useState, type ReactNode } from 'react';
-import { Lock, FileText, PenLine, UserCog, Send, Check, Plus, Building2, ShieldCheck, ArrowLeft, User, Clock, Sparkles } from 'lucide-react';
+import { useState } from 'react';
+import { Lock, FileText, PenLine, UserCog, Check, Plus, Building2, ArrowLeft, User, Sparkles, Copy, KeyRound } from 'lucide-react';
 
 /**
  * What the personal area shows when the user can't see templates, signatures or lists.
- *  - 'has-env': the user belongs to an environment but has no admin permissions on it
- *               → ask the environment's admins for permissions.
+ *  - 'has-env': the user belongs to an environment (e.g. the one above their org) but has no
+ *               admin permissions on it → either get permissions from that environment's admin
+ *               (we don't know who that is, so we just guide them and let them copy their details),
+ *               or request a new environment for their own org.
  *  - 'no-env':  the user has no environment at all → request a new one.
  */
 export type NoPermScenario = 'has-env' | 'no-env';
@@ -20,12 +22,9 @@ export const NO_PERM_VARIANTS: Array<{ id: NoPermVariant; label: string }> = [
   { id: 3, label: 'תצוגה מקדימה' },
 ];
 
-/* Demo data — replace with the real environment and its admins. */
-const ENV = { name: "סביבת ארגון א'", initial: 'א', role: 'משתמש', members: 24 };
-const ADMINS = [
-  { name: 'ישראל ישראלי', title: 'מנהל סביבה' },
-  { name: 'נועה כהן', title: 'מנהלת סביבה' },
-];
+/* Demo data — replace with the real user and environment. */
+const ENV = { name: "סביבת ארגון א'", initial: 'א', role: 'משתמש' };
+const USER = { name: 'שם המשתמש', id: '123456789', org: "ארגון א'" };
 
 const FEATURES = [
   { Icon: FileText, label: 'תבניות', desc: 'יצירה וניהול של תבניות פקודה' },
@@ -54,15 +53,7 @@ export function NoPermissionsState({ scenario, variant = 1, onRequestEnvironment
 
 const PRIMARY_BTN = 'inline-flex items-center justify-center gap-2 px-5 py-2.5 bg-[#1B3A6B] text-white rounded-xl text-sm font-medium hover:bg-[#152e54] transition-colors shadow-sm';
 
-function Avatar({ name, size = 9 }: { name: string; size?: number }) {
-  const initials = name.trim()[0];
-  return (
-    <span className="rounded-full bg-[#1B3A6B]/10 text-[#1B3A6B] text-sm font-semibold flex items-center justify-center flex-shrink-0"
-      style={{ width: size * 4, height: size * 4 }}>
-      {initials}
-    </span>
-  );
-}
+const SECONDARY_BTN = 'inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl text-sm font-medium text-[#1B3A6B] bg-white border border-[#1B3A6B]/25 hover:bg-[#1B3A6B]/5 transition-colors';
 
 function EnvLogo({ className = 'w-12 h-12 text-lg' }: { className?: string }) {
   return (
@@ -72,22 +63,51 @@ function EnvLogo({ className = 'w-12 h-12 text-lg' }: { className?: string }) {
   );
 }
 
-/** Request permissions from the environment admins, with a "sent" state. */
-function useAccessRequest() {
-  const [sent, setSent] = useState(false);
-  return { sent, send: () => setSent(true) };
+/** Copies the user's identifying details, so they can paste them in a message to their environment admin. */
+function CopyDetailsButton({ className = SECONDARY_BTN, label = 'העתקת הפרטים שלי' }: { className?: string; label?: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    const text = `בקשה להרשאות ניהול ב${ENV.name}\nשם: ${USER.name}\nת.ז: ${USER.id}\nארגון: ${USER.org}`;
+    try { await navigator.clipboard.writeText(text); } catch { /* clipboard blocked — still show feedback */ }
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <button onClick={copy} className={className}>
+      {copied ? <Check className="w-4 h-4 text-emerald-600" /> : <Copy className="w-4 h-4" />}
+      {copied ? 'הפרטים הועתקו' : label}
+    </button>
+  );
 }
 
-function SentNotice({ children }: { children?: ReactNode }) {
+/** The two ways forward when the user is in an environment without admin rights. */
+function HasEnvOptions({ onRequestEnvironment }: { onRequestEnvironment: () => void }) {
+  const options = [
+    {
+      Icon: KeyRound, title: 'הרשאות בסביבה הקיימת',
+      text: `פנה למנהל ${ENV.name} ובקש ממנו הרשאות ניהול. אפשר להעתיק את הפרטים שלך ולשלוח לו אותם.`,
+      action: <CopyDetailsButton className={`${SECONDARY_BTN} w-full`} />,
+    },
+    {
+      Icon: Building2, title: 'סביבה לארגון שלך',
+      text: 'אם הארגון שלך צריך סביבה משלו, נפרדת מהסביבה שמעליו, אפשר לשלוח בקשה לפתיחת סביבה חדשה.',
+      action: <button onClick={onRequestEnvironment} className={`${PRIMARY_BTN} w-full`}><Plus className="w-4 h-4" />בקשה לסביבה חדשה</button>,
+    },
+  ];
   return (
-    <div className="flex items-start gap-3 rounded-xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-right" style={{ animation: 'np-in .3s ease-out' }}>
-      <span className="w-6 h-6 rounded-full bg-emerald-500 flex items-center justify-center flex-shrink-0 mt-0.5">
-        <Check className="w-3.5 h-3.5 text-white" strokeWidth={3} />
-      </span>
-      <div>
-        <p className="text-sm font-semibold text-emerald-800">הבקשה נשלחה למנהלי הסביבה</p>
-        <p className="text-xs text-emerald-700/80 mt-0.5">{children ?? 'נעדכן אותך בהתראה ברגע שההרשאות יאושרו.'}</p>
-      </div>
+    <div className="grid grid-cols-2 gap-4">
+      {options.map(({ Icon, title, text, action }) => (
+        <div key={title} className="rounded-2xl bg-white border border-gray-200 p-5 flex flex-col text-right">
+          <div className="flex items-center gap-2.5 mb-2">
+            <span className="w-8 h-8 rounded-lg bg-[#1B3A6B]/[0.06] flex items-center justify-center flex-shrink-0">
+              <Icon className="w-4 h-4 text-[#1B3A6B]" strokeWidth={1.75} />
+            </span>
+            <p className="text-sm font-bold text-gray-900">{title}</p>
+          </div>
+          <p className="text-xs text-gray-500 leading-relaxed mb-4 flex-1">{text}</p>
+          {action}
+        </div>
+      ))}
     </div>
   );
 }
@@ -95,20 +115,18 @@ function SentNotice({ children }: { children?: ReactNode }) {
 /* ───────────── Variant 1: environment card front and center ───────────── */
 
 function EnvCardVariant({ scenario, onRequestEnvironment }: Props) {
-  const req = useAccessRequest();
   return (
     <div className="flex-1 flex items-center justify-center py-8">
-      <div className="w-full max-w-xl text-center">
+      <div className={`w-full ${scenario === 'has-env' ? 'max-w-2xl' : 'max-w-xl'} text-center`}>
         {scenario === 'has-env' ? (
           <>
             {/* environment card */}
-            <div className="relative rounded-3xl bg-white border border-gray-200 shadow-[0_8px_30px_rgba(27,58,107,0.08)] p-5 mb-8 text-right">
+            <div className="relative max-w-xl mx-auto rounded-3xl bg-white border border-gray-200 shadow-[0_8px_30px_rgba(27,58,107,0.08)] p-5 mb-8 text-right">
               <div className="flex items-center gap-4">
                 <EnvLogo />
                 <div className="flex-1 min-w-0">
-                  <p className="text-[11px] text-gray-400 mb-0.5">הסביבה שלך</p>
+                  <p className="text-[11px] text-gray-400 mb-0.5">את/ה משויך/ת לסביבה</p>
                   <p className="text-base font-bold text-gray-900">{ENV.name}</p>
-                  <p className="text-xs text-gray-500 mt-0.5">{ENV.members} חברים בסביבה</p>
                 </div>
               </div>
               <div className="mt-5 pt-4 border-t border-gray-100 flex items-center justify-between gap-3">
@@ -130,29 +148,9 @@ function EnvCardVariant({ scenario, onRequestEnvironment }: Props) {
 
             <h2 className="text-xl font-bold text-gray-900 mb-2">אין לך הרשאות ניהול בסביבה</h2>
             <p className="text-sm text-gray-500 leading-relaxed mb-7 max-w-md mx-auto">
-              את התבניות, החתימות ורשימות התפוצה של {ENV.name} יכולים לראות רק בעלי הרשאות ניהול.
-              מנהלי הסביבה יכולים להוסיף לך אותן.
+              תבניות, חתימות ורשימות תפוצה זמינות רק לבעלי הרשאות ניהול בסביבה. יש שתי דרכים להמשיך:
             </p>
-
-            <div className="rounded-2xl bg-white/70 border border-gray-200 text-right mb-6">
-              <p className="px-4 pt-3 pb-1 text-xs font-medium text-gray-400">מנהלי הסביבה</p>
-              {ADMINS.map((a, i) => (
-                <div key={a.name} className={`flex items-center gap-3 px-4 py-3 ${i ? 'border-t border-gray-100' : ''}`}>
-                  <Avatar name={a.name} />
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-gray-900">{a.name}</p>
-                    <p className="text-xs text-gray-400">{a.title}</p>
-                  </div>
-                  <ShieldCheck className="w-4 h-4 text-[#1B3A6B]/40" />
-                </div>
-              ))}
-            </div>
-
-            {req.sent ? <SentNotice /> : (
-              <button onClick={req.send} className={`${PRIMARY_BTN} w-full`}>
-                <Send className="w-4 h-4" />בקש הרשאות ניהול
-              </button>
-            )}
+            <HasEnvOptions onRequestEnvironment={onRequestEnvironment} />
           </>
         ) : (
           <>
@@ -200,13 +198,12 @@ function EnvCardVariant({ scenario, onRequestEnvironment }: Props) {
 /* ───────────── Variant 2: access journey — where you are and what's next ───────────── */
 
 function JourneyVariant({ scenario, onRequestEnvironment }: Props) {
-  const req = useAccessRequest();
   const hasEnv = scenario === 'has-env';
   type S = 'done' | 'current' | 'locked';
   const steps: Array<{ title: string; sub: string; state: S }> = [
     { title: 'משתמש מחובר', sub: 'שם המשתמש', state: 'done' },
     { title: 'סביבה', sub: hasEnv ? ENV.name : 'טרם נפתחה', state: hasEnv ? 'done' : 'current' },
-    { title: 'הרשאות ניהול', sub: hasEnv ? (req.sent ? 'ממתין לאישור' : 'חסר') : '—', state: hasEnv ? 'current' : 'locked' },
+    { title: 'הרשאות ניהול', sub: hasEnv ? 'חסר' : '—', state: hasEnv ? 'current' : 'locked' },
     { title: 'תבניות, חתימות ורשימות', sub: 'זמינים לעבודה', state: 'locked' },
   ];
   return (
@@ -227,9 +224,9 @@ function JourneyVariant({ scenario, onRequestEnvironment }: Props) {
                   s.state === 'done' ? 'bg-[#1B3A6B] text-white'
                   : s.state === 'current' ? 'bg-white border-2 border-[#1B3A6B] text-[#1B3A6B]'
                   : 'bg-gray-100 text-gray-300'}`}
-                  style={s.state === 'current' && !req.sent ? { animation: 'np-ring 1.6s ease-out infinite' } : undefined}>
+                  style={s.state === 'current' ? { animation: 'np-ring 1.6s ease-out infinite' } : undefined}>
                   {s.state === 'done' ? <Check className="w-5 h-5" strokeWidth={2.5} />
-                    : s.state === 'current' ? (req.sent && hasEnv ? <Clock className="w-4 h-4" /> : <span className="w-2.5 h-2.5 rounded-full bg-[#1B3A6B]" />)
+                    : s.state === 'current' ? <span className="w-2.5 h-2.5 rounded-full bg-[#1B3A6B]" />
                     : <Lock className="w-4 h-4" />}
                 </span>
                 <p className={`mt-3 text-sm font-semibold text-center ${s.state === 'locked' ? 'text-gray-400' : 'text-gray-900'}`}>{s.title}</p>
@@ -240,26 +237,31 @@ function JourneyVariant({ scenario, onRequestEnvironment }: Props) {
         </div>
 
         {/* next action */}
-        <div className="mx-10 mb-10 rounded-2xl border border-gray-200 bg-gray-50/60 px-6 py-6 flex items-center gap-6">
-          <div className="flex-1 text-right">
-            <p className="text-[11px] font-semibold text-[#1B3A6B] mb-1">השלב הבא</p>
-            <h2 className="text-lg font-bold text-gray-900 mb-1">
-              {hasEnv ? 'לקבל הרשאות ניהול בסביבה' : 'לפתוח סביבה משלך'}
-            </h2>
-            <p className="text-sm text-gray-500 leading-relaxed max-w-lg">
-              {hasEnv
-                ? `את/ה חבר/ה ב${ENV.name}, אבל בלי הרשאות ניהול אין גישה לתבניות, לחתימות ולרשימות התפוצה. הבקשה תישלח ל${ADMINS.map(a => a.name).join(' ול')}.`
-                : 'כדי להשתמש בתבניות, בחתימות וברשימות תפוצה צריך סביבה. שולחים בקשה, ולאחר האישור הסביבה תופיע כאן עם כל הכלים.'}
-            </p>
+        {hasEnv ? (
+          <div className="mx-10 mb-10">
+            <div className="text-right mb-4">
+              <p className="text-[11px] font-semibold text-[#1B3A6B] mb-1">השלב הבא</p>
+              <h2 className="text-lg font-bold text-gray-900 mb-1">להשיג הרשאות ניהול — או לפתוח סביבה משלך</h2>
+              <p className="text-sm text-gray-500 leading-relaxed">
+                את/ה משויך/ת ל{ENV.name}, אבל בלי הרשאות ניהול אין גישה לתבניות, לחתימות ולרשימות התפוצה.
+              </p>
+            </div>
+            <HasEnvOptions onRequestEnvironment={onRequestEnvironment} />
           </div>
-          <div className="flex-shrink-0 w-64">
-            {hasEnv
-              ? (req.sent ? <SentNotice>נעדכן אותך כשיאושר.</SentNotice> : (
-                <button onClick={req.send} className={`${PRIMARY_BTN} w-full`}><Send className="w-4 h-4" />בקש הרשאות ניהול</button>
-              ))
-              : <button onClick={onRequestEnvironment} className={`${PRIMARY_BTN} w-full`}><Plus className="w-4 h-4" />פתיחת בקשה לסביבה</button>}
+        ) : (
+          <div className="mx-10 mb-10 rounded-2xl border border-gray-200 bg-gray-50/60 px-6 py-6 flex items-center gap-6">
+            <div className="flex-1 text-right">
+              <p className="text-[11px] font-semibold text-[#1B3A6B] mb-1">השלב הבא</p>
+              <h2 className="text-lg font-bold text-gray-900 mb-1">לפתוח סביבה משלך</h2>
+              <p className="text-sm text-gray-500 leading-relaxed max-w-lg">
+                כדי להשתמש בתבניות, בחתימות וברשימות תפוצה צריך סביבה. שולחים בקשה, ולאחר האישור הסביבה תופיע כאן עם כל הכלים.
+              </p>
+            </div>
+            <div className="flex-shrink-0 w-64">
+              <button onClick={onRequestEnvironment} className={`${PRIMARY_BTN} w-full`}><Plus className="w-4 h-4" />פתיחת בקשה לסביבה</button>
+            </div>
           </div>
-        </div>
+        )}
       </div>
     </div>
   );
@@ -300,7 +302,6 @@ function MiniList() {
 }
 
 function PreviewVariant({ scenario, onRequestEnvironment }: Props) {
-  const req = useAccessRequest();
   const hasEnv = scenario === 'has-env';
   const minis = [MiniTemplate, MiniSignature, MiniList];
   return (
@@ -317,22 +318,14 @@ function PreviewVariant({ scenario, onRequestEnvironment }: Props) {
             {hasEnv ? <>אין לך הרשאות ניהול ב{ENV.name}</> : 'אין לך עדיין סביבה'}
           </p>
           <p className="text-xs text-gray-500 mt-0.5">
-            {hasEnv ? 'בקש ממנהלי הסביבה הרשאות כדי לפתוח את הכלים שלמטה' : 'פתח בקשה לסביבה כדי להתחיל לעבוד עם הכלים שלמטה'}
+            {hasEnv ? 'פנה למנהל הסביבה לקבלת הרשאות, או בקש סביבה נפרדת לארגון שלך' : 'פתח בקשה לסביבה כדי להתחיל לעבוד עם הכלים שלמטה'}
           </p>
         </div>
         {hasEnv ? (
-          req.sent ? (
-            <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm font-medium px-4 py-2">
-              <Check className="w-4 h-4" />הבקשה נשלחה
-            </span>
-          ) : (
-            <div className="flex items-center gap-3">
-              <div className="flex -space-x-2 space-x-reverse">
-                {ADMINS.map(a => <span key={a.name} className="ring-2 ring-white rounded-full"><Avatar name={a.name} size={8} /></span>)}
-              </div>
-              <button onClick={req.send} className={PRIMARY_BTN}><Send className="w-4 h-4" />בקש הרשאות</button>
-            </div>
-          )
+          <div className="flex items-center gap-2">
+            <CopyDetailsButton label="העתקת פרטים למנהל" />
+            <button onClick={onRequestEnvironment} className={PRIMARY_BTN}><Plus className="w-4 h-4" />סביבה לארגון שלי</button>
+          </div>
         ) : (
           <button onClick={onRequestEnvironment} className={PRIMARY_BTN}><Plus className="w-4 h-4" />בקשה לסביבה</button>
         )}
@@ -341,7 +334,7 @@ function PreviewVariant({ scenario, onRequestEnvironment }: Props) {
       {/* what's waiting */}
       <div className="flex items-center gap-2 mb-3">
         <Sparkles className="w-4 h-4 text-[#1B3A6B]/50" />
-        <p className="text-xs font-medium text-gray-500">{hasEnv ? 'מה יחכה לך כאן אחרי האישור' : 'מה תקבל עם סביבה משלך'}</p>
+        <p className="text-xs font-medium text-gray-500">{hasEnv ? 'מה יחכה לך כאן עם הרשאות ניהול' : 'מה תקבל עם סביבה משלך'}</p>
       </div>
       <div className="grid grid-cols-3 gap-4">
         {FEATURES.map(({ Icon, label, desc }, i) => {
