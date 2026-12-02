@@ -5,7 +5,23 @@ interface PersonalPageProps {
   navigate: (path: string) => void;
 }
 
+// Demo switch for the "no permissions" state: add ?perm=none to any URL
+// (remembered for the browser tab), and ?perm=all to go back.
+function readHasPermissions(): boolean {
+  const param = new URLSearchParams(window.location.search).get('perm');
+  try {
+    if (param === 'none' || param === 'all') sessionStorage.setItem('chief-perm', param);
+    return (param ?? sessionStorage.getItem('chief-perm')) !== 'none';
+  } catch {
+    return param !== 'none';
+  }
+}
+
+// Capture ?perm= as soon as the app loads, before in-app navigation drops it.
+readHasPermissions();
+
 export function PersonalPage({ navigate }: PersonalPageProps) {
+  const hasPermissions = readHasPermissions();
   return (
     <div style={{
       width: '100%',
@@ -17,7 +33,7 @@ export function PersonalPage({ navigate }: PersonalPageProps) {
     }} dir="rtl">
       <TopNavbar showBackArrow={true} isPersonalAreaActive={true} navigate={navigate} />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        <PersonalArea />
+        <PersonalArea hasPermissions={hasPermissions} />
       </div>
     </div>
   );
