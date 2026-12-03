@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, FileText, Check } from 'lucide-react';
+import { AlertTriangle, FileText, Check, Info } from 'lucide-react';
 
 /** A draft that shares the same order number + update number as the document being distributed. */
 export interface OverwrittenDraft {
@@ -19,8 +19,8 @@ const STATUS_DOT: Record<string, string> = {
   'ממתין להפצה':  '#ca8a04',
 };
 
-const OVERWRITE_COLOR = '#db2777';   // "נדרסה" status color
-const OVERWRITE_BG    = '#fce7f3';
+const OVERWRITE_COLOR = '#ea580c';   // "נדרסה" status color
+const OVERWRITE_BG    = '#ffedd5';
 
 // Mock: other drafts in the system that were opened on the same order number + update number.
 const MOCK_PARALLEL_DRAFTS: Omit<OverwrittenDraft, 'id'>[] = [
@@ -84,6 +84,15 @@ export function DistributeConfirmModal({ docName, orderNum, updateNum, overwritt
           </p>
         ) : (
           <>
+            {/* Why drafts are overwritten */}
+            <div className="flex items-start gap-2 px-3.5 py-2.5 rounded-xl bg-gray-50 border border-gray-100 -mt-1">
+              <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5 text-gray-400" />
+              <p className="text-xs text-gray-600 leading-relaxed">
+                לכל עדכון של פקודה יכולה להיות גרסה מופצת אחת בלבד. לכן, הפצת המסמך תחליף את כל הטיוטות האחרות
+                שנפתחו על אותו מס׳ פקודה ומס׳ עדכון, כדי שלא יופצו שתי גרסאות שונות של אותו עדכון.
+              </p>
+            </div>
+
             {/* Order / update chips */}
             <div className="flex items-center justify-center gap-2 -mt-1">
               <span className="text-[11px] text-gray-600 px-2.5 py-1 rounded-full" style={{ background: '#EBEBEB' }}>
@@ -112,7 +121,7 @@ export function DistributeConfirmModal({ docName, orderNum, updateNum, overwritt
                       <span className="text-xs font-semibold text-gray-800 truncate">{d.name}</span>
                       <span className="text-[11px] text-gray-500 truncate">{d.owner} · עודכן {d.lastUpdate}</span>
                     </div>
-                    <span className="flex items-center gap-1.5 flex-shrink-0">
+                    <span className="flex items-center justify-start gap-1.5 flex-shrink-0" style={{ width: 96 }}>
                       <span className="w-2 h-2 rounded-full" style={{ backgroundColor: STATUS_DOT[d.status] ?? '#94a3b8' }} />
                       <span className="text-[11px] text-gray-600">{d.status}</span>
                     </span>

@@ -5131,7 +5131,7 @@ export function Edit({ navigate, doc }: EditProps) {
               {overwrittenCount > 0 && (
                 <span className="block text-xs text-gray-500 mt-1">
                   {overwrittenCount === 1 ? 'טיוטה אחת סומנה' : `${overwrittenCount} טיוטות סומנו`} בסטטוס{' '}
-                  <span className="font-semibold" style={{ color: '#db2777' }}>נדרסה</span>
+                  <span className="font-semibold" style={{ color: '#ea580c' }}>נדרסה</span>
                 </span>
               )}
             </div>
