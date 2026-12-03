@@ -22,6 +22,9 @@ const STATUS_DOT: Record<string, string> = {
 const OVERWRITE_COLOR = '#ea580c';   // "נדרסה" status color
 const OVERWRITE_BG    = '#ffedd5';
 
+const ROW_H = 56;          // px, one draft row
+const VISIBLE_ROWS = 3;   // list height is fixed to this many rows
+
 // Mock: other drafts in the system that were opened on the same order number + update number.
 const MOCK_PARALLEL_DRAFTS: Omit<OverwrittenDraft, 'id'>[] = [
   { name: 'טיוטה — מדור תכנון',      owner: 'רס"ן כהן א.',  status: 'בהכנה',        lastUpdate: '28/11/2026' },
@@ -105,17 +108,16 @@ export function DistributeConfirmModal({ docName, orderNum, updateNum, overwritt
 
             {/* Overwritten drafts list */}
             <div className="rounded-2xl border border-gray-100 overflow-hidden">
-              <div className="flex items-center justify-between px-4 py-2.5 border-b border-gray-100 bg-gray-50">
-                <span className="text-xs font-semibold text-gray-700">טיוטות שיידרסו</span>
-                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full tabular-nums"
-                  style={{ background: OVERWRITE_BG, color: OVERWRITE_COLOR }}>
-                  {overwritten.length}
+              <div className="flex items-center px-4 py-2.5 border-b border-gray-100 bg-gray-50">
+                <span className="text-xs font-semibold text-gray-700">
+                  {overwritten.length === 1 ? 'טיוטה אחת שתידרס' : `${overwritten.length} טיוטות שיידרסו`}
                 </span>
               </div>
-              <div className="flex flex-col overflow-y-auto" style={{ maxHeight: 200 }}>
+              {/* Always 3 rows tall; more drafts scroll */}
+              <div className="flex flex-col overflow-y-auto" style={{ height: ROW_H * VISIBLE_ROWS }}>
                 {overwritten.map((d, i) => (
-                  <div key={d.id} className="flex items-center gap-3 px-4 py-2.5"
-                    style={{ borderTop: i > 0 ? '1px solid #f5f5f5' : undefined }}>
+                  <div key={d.id} className="flex items-center gap-3 px-4 flex-shrink-0"
+                    style={{ height: ROW_H, borderTop: i > 0 ? '1px solid #f5f5f5' : undefined }}>
                     <FileText className="w-4 h-4 flex-shrink-0 text-gray-400" />
                     <div className="flex flex-col gap-0.5 flex-1 min-w-0">
                       <span className="text-xs font-semibold text-gray-800 truncate">{d.name}</span>
