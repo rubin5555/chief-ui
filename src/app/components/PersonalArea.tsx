@@ -1,10 +1,11 @@
-import { Info, User, Eye, Send, CheckCircle, Share2, FileText, PenLine, List, Search, Folder, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, type LucideIcon} from 'lucide-react';
+import { Info, User, Eye, Send, CheckCircle, Share2, FileText, PenLine, List, Search, Folder, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, Lock, type LucideIcon} from 'lucide-react';
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { ImportDropdown } from './ImportDropdown';
 import { CustomSelect } from './CustomSelect';
 import { DatePicker } from './DatePicker';
 import { DateTimePicker } from './DateTimePicker';
 import { SystemIcon } from './SystemIcon';
+import { NoPermissionsState, type NoPermScenario } from './NoPermissionsState';
 import { TableDesignModal, fieldShapeOf, fieldTypeOf, FIELD_TYPE_LABELS, type FieldDataType, type FieldDesign } from './TableDesignModal';
 
 // Type badge (icon + colour) for source-field chips
@@ -1635,7 +1636,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
   );
 }
 
-export function PersonalArea() {
+export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env' }: { hasPermissions?: boolean; noPermScenario?: NoPermScenario } = {}) {
   const [activeCard, setActiveCard] = useState<'templates' | 'signatures' | 'lists'>('templates');
   const [activeSubTab, setActiveSubTab] = useState<'my-templates' | 'deleted'>('my-templates');
   const [deletedTemplates, setDeletedTemplates] = useState([{ id: 'del-1', name: 'תבנית ישנה שנמחקה' }]);
@@ -2029,6 +2030,12 @@ export function PersonalArea() {
 
               <div className="border-t border-gray-200 pt-4">
                 <h4 className="text-xs font-medium text-gray-500 mb-3 text-right">הרשאות</h4>
+                {!hasPermissions ? (
+                  <div className="flex items-center gap-2 text-right">
+                    <Lock className="w-4 h-4 text-gray-400 flex-shrink-0" />
+                    <span className="text-sm text-gray-400">אין הרשאות משויכות</span>
+                  </div>
+                ) : (
                 <div className="max-h-24 overflow-y-auto space-y-2 pr-1">
                   {[
                     { Icon: Eye, label: 'נצפה פקודה' },
@@ -2043,6 +2050,7 @@ export function PersonalArea() {
                     </div>
                   ))}
                 </div>
+                )}
               </div>
 
               <div className="border-t border-gray-200 pt-4 mt-4">
@@ -2078,6 +2086,10 @@ export function PersonalArea() {
 
           {/* Main section */}
           <div className="flex-1 flex flex-col">
+            {!hasPermissions ? (
+              <NoPermissionsState scenario={noPermScenario} onRequestEnvironment={() => setShowEnvRequestModal(true)} />
+            ) : (
+            <>
             <div className="grid grid-cols-3 gap-4 mb-6">
               {[
                 { key: 'templates', Icon: FileText, label: 'תבניות' },
@@ -2438,6 +2450,8 @@ export function PersonalArea() {
               </div>
             )}
             </div>{/* end flex-1 card content wrapper */}
+            </>
+            )}
 
             {/* Spell checker card — always pinned to bottom */}
             <div className="mt-4 rounded-2xl px-4 py-3.5 flex items-center gap-3" style={{
