@@ -43,7 +43,7 @@ const STATUS_STYLE: Record<string, { bg: string; color: string }> = {
   'בהכנה':            { bg: '#e0f2fe', color: '#0284c7' },
   'בסבב אישורים':    { bg: '#f3e8ff', color: '#7c3aed' },
   'נדחתה':            { bg: '#fee2e2', color: '#dc2626' },
-  'נדרסה':            { bg: '#fce7f3', color: '#db2777' },
+  'נדרסה':            { bg: '#ffedd5', color: '#ea580c' },
   'ממתין להפצה':     { bg: '#fefce8', color: '#ca8a04' },
   'מבצעית':          { bg: '#dcfce7', color: '#16a34a' },
   'נצורה':            { bg: '#fef3c7', color: '#d97706' },
@@ -2437,6 +2437,8 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
       {catalogModal?.type === 'approval-round' && (
         <ApprovalRoundModal
           docName={catalogModal.doc.name}
+          orderNum={catalogModal.doc.orderNum}
+          updateNum={catalogModal.doc.updateNum}
           onClose={() => setCatalogModal(null)}
           onApprove={() => setCatalogModal(null)}
           onReject={() => setCatalogModal(null)}
