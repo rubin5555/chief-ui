@@ -18,6 +18,7 @@ import {
   CalendarDays,
 } from 'lucide-react';
 import type { EditDocInfo } from '../../App';
+import { DistributeConfirmModal, getOverwrittenDrafts } from '../components/DistributeConfirmModal';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { SystemIcon } from '../components/SystemIcon';
 
@@ -2622,12 +2623,14 @@ function ViduyKabalahModal({ onClose, onSend }: { onClose: () => void; onSend: (
   );
 }
 
-export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDistribute }: {
+export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDistribute, orderNum = '001', updateNum = '1' }: {
   onClose: () => void;
   onApprove: (sig: ApproverSig) => void;
   onReject: () => void;
   docName: string;
-  onDistribute: () => void;
+  onDistribute: (overwrittenCount: number) => void;
+  orderNum?: string;
+  updateNum?: string;
 }) {
   const stages = MOCK_ROUND_STAGES;
   const approverStages = stages.filter(s => s.type === 'approver');
@@ -2862,31 +2865,15 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
         )}
 
         {/* Distribute prompt overlay */}
-        {showDistributePrompt && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center rounded-2xl overflow-hidden"
-            style={{ background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(2px)' }}>
-            <div dir="rtl" className="bg-white rounded-3xl px-8 py-7 flex flex-col gap-4 shadow-2xl mx-6" style={{ maxWidth: 400 }}>
-              <p className="text-base font-bold text-gray-900 text-center">הפצת המסמך</p>
-              <p className="text-sm text-gray-600 text-center leading-relaxed">
-                האם ברצונך להפיץ את המסמך <span className="font-semibold">״{docName}״</span>?
-              </p>
-              <p className="text-xs text-gray-400 text-center -mt-2">
-                הפצת המסמך יעביר את המסמך מטיוטות למסמכים שהופצו
-              </p>
-              <div className="flex gap-3 justify-center w-full">
-                <button onClick={() => { setShowDistributePrompt(false); onApprove(); }}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-500 border border-gray-200 hover:bg-gray-50 transition-colors">
-                  לא כרגע
-                </button>
-                <button onClick={onDistribute}
-                  className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"
-                  style={{ background: '#1B3A6B' }}>
-                  הפצת המסמך
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
+        {showDistributePrompt && (() => {
+          const overwritten = getOverwrittenDrafts(orderNum, updateNum, docName);
+          return (
+            <DistributeConfirmModal inline
+              docName={docName} orderNum={orderNum} updateNum={updateNum} overwritten={overwritten}
+              onCancel={() => { setShowDistributePrompt(false); onApprove(); }}
+              onConfirm={() => onDistribute(overwritten.length)} />
+          );
+        })()}
       </div>
     </div>
   );
@@ -3507,6 +3494,10 @@ export function Edit({ navigate, doc }: EditProps) {
   const [sigSectionRequired, setSigSectionRequired] = useState(false);
   const sigSectionRef = useRef<HTMLDivElement>(null);
   const [showDistributeModal, setShowDistributeModal] = useState(false);
+  const [overwrittenCount, setOverwrittenCount] = useState(0);
+  const distOrderNum = doc?.orderNum ?? '001';
+  const distUpdateNum = '1';
+  const distOverwritten = getOverwrittenDrafts(distOrderNum, distUpdateNum, doc?.name);
   const [showShareModal, setShowShareModal] = useState(false);
   const [showIssueUpdateModal, setShowIssueUpdateModal] = useState(false);
   const [showIssueNewModal, setShowIssueNewModal] = useState(false);
@@ -5019,8 +5010,8 @@ export function Edit({ navigate, doc }: EditProps) {
           onClose={() => setShowApprovalRound(false)}
           onApprove={(sig) => { setApproverSigs(prev => [...prev, sig]); }}
           onReject={() => { setShowApprovalRound(false); setDocStatus('בהכנה'); }}
-          onDistribute={() => { setShowApprovalRound(false); setDocStatus('מבצעית'); setShowShareModal(true); }}
-          docName={name}
+          onDistribute={(n) => { setShowApprovalRound(false); setOverwrittenCount(n); setDocStatus('מבצעית'); setShowShareModal(true); }}
+          docName={name} orderNum={distOrderNum} updateNum={distUpdateNum}
         />
       )}
       {showViduyKabalah && (
@@ -5030,29 +5021,10 @@ export function Edit({ navigate, doc }: EditProps) {
         />
       )}
       {showDistributeModal && (
-        <div className="fixed inset-0 z-[99999] flex items-center justify-center"
-          style={{ background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(2px)' }}>
-          <div dir="rtl" className="bg-white rounded-3xl shadow-2xl px-8 py-7 flex flex-col gap-4" style={{ width: 400 }}>
-            <p className="text-base font-bold text-gray-900 text-center">הפצת המסמך</p>
-            <p className="text-sm text-gray-600 text-center leading-relaxed">
-              האם ברצונך להפיץ את המסמך <span className="font-semibold">״{name}״</span>?
-            </p>
-            <p className="text-xs text-gray-400 text-center -mt-2">
-              הפצת המסמך יעביר את המסמך מטיוטות למסמכים שהופצו
-            </p>
-            <div className="flex gap-3 justify-center w-full">
-              <button onClick={() => setShowDistributeModal(false)}
-                className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-500 border border-gray-200 hover:bg-gray-50 transition-colors">
-                לא כרגע
-              </button>
-              <button onClick={() => { setShowDistributeModal(false); setDocStatus('מבצעית'); setShowShareModal(true); }}
-                className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white transition-all hover:opacity-90"
-                style={{ background: '#1B3A6B' }}>
-                הפצת המסמך
-              </button>
-            </div>
-          </div>
-        </div>
+        <DistributeConfirmModal
+          docName={name} orderNum={distOrderNum} updateNum={distUpdateNum} overwritten={distOverwritten}
+          onCancel={() => setShowDistributeModal(false)}
+          onConfirm={() => { setShowDistributeModal(false); setOverwrittenCount(distOverwritten.length); setDocStatus('מבצעית'); setShowShareModal(true); }} />
       )}
       {showIssueUpdateModal && (
         <EditDocDetailsModal doc={doc} mode="issue-update" onClose={() => setShowIssueUpdateModal(false)}
@@ -5156,6 +5128,12 @@ export function Edit({ navigate, doc }: EditProps) {
           {distributeComplete && (
             <div className="px-4 pb-4">
               <span className="text-xs text-gray-500">הופץ לכ- 156 משתמשים</span>
+              {overwrittenCount > 0 && (
+                <span className="block text-xs text-gray-500 mt-1">
+                  {overwrittenCount === 1 ? 'טיוטה אחת סומנה' : `${overwrittenCount} טיוטות סומנו`} בסטטוס{' '}
+                  <span className="font-semibold" style={{ color: '#db2777' }}>נדרסה</span>
+                </span>
+              )}
             </div>
           )}
           {!distributeComplete && <div className="pb-1" />}

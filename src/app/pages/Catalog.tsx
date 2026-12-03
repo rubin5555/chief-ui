@@ -2437,6 +2437,8 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
       {catalogModal?.type === 'approval-round' && (
         <ApprovalRoundModal
           docName={catalogModal.doc.name}
+          orderNum={catalogModal.doc.orderNum}
+          updateNum={catalogModal.doc.updateNum}
           onClose={() => setCatalogModal(null)}
           onApprove={() => setCatalogModal(null)}
           onReject={() => setCatalogModal(null)}
