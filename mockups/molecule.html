@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<title>מולקולת פקודות — מוקאפים</title>
+<style>
+  :root{
+    --navy:#1B3A6B; --navy-10:#1B3A6B1A; --navy-5:#1B3A6B0D;
+    --g50:#f9fafb; --g100:#f3f4f6; --g200:#e5e7eb; --g300:#d1d5db; --g400:#9ca3af; --g500:#6b7280; --g600:#4b5563; --g700:#374151; --g800:#1f2937;
+    --green:#16a34a; --green-bg:#dcfce7; --yellow:#ca8a04; --yellow-bg:#fefce8; --purple:#7c3aed; --purple-bg:#f3e8ff; --blue:#0284c7; --blue-bg:#e0f2fe;
+    --amber:#d97706; --amber-bg:#fef3c7;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",Arial,"Noto Sans Hebrew",sans-serif;background:#eef1f5;color:var(--g800);font-size:13px}
+  .page-head{max-width:1320px;margin:32px auto 8px;padding:0 20px}
+  .page-head h1{margin:0 0 4px;font-size:24px;color:var(--navy)}
+  .page-head p{margin:0;color:var(--g500)}
+  .screen{max-width:1320px;margin:28px auto;padding:0 20px}
+  .screen-title{display:flex;align-items:baseline;gap:10px;margin-bottom:10px}
+  .screen-title .num{background:var(--navy);color:#fff;border-radius:999px;width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-weight:700}
+  .screen-title h2{margin:0;font-size:18px}
+  .screen-title span.sub{color:var(--g500)}
+  .frame{background:#fff;border-radius:14px;box-shadow:0 4px 24px #0f172a14;overflow:hidden;border:1px solid var(--g200)}
+  .notes{margin-top:10px;background:#fff;border:1px dashed var(--g300);border-radius:10px;padding:10px 14px;color:var(--g600);line-height:1.7}
+  .notes b{color:var(--navy)}
+
+  /* generic */
+  .topbar{height:52px;background:var(--navy);color:#fff;display:flex;align-items:center;padding:0 18px;gap:16px}
+  .topbar .logo{font-weight:800;letter-spacing:.5px;font-size:16px}
+  .topbar .env{background:#ffffff1f;border-radius:8px;padding:5px 10px;font-size:12px}
+  .topbar .spacer{flex:1}
+  .btn{display:inline-flex;align-items:center;gap:6px;border-radius:8px;padding:7px 12px;font-size:12.5px;font-weight:600;border:1px solid var(--g200);background:#fff;color:var(--g700);cursor:pointer;white-space:nowrap}
+  .btn.primary{background:var(--navy);color:#fff;border-color:var(--navy)}
+  .btn.ghost{border-color:transparent;background:transparent;color:var(--navy)}
+  .btn.sm{padding:4px 9px;font-size:11.5px}
+  .chip{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:2px 9px;font-size:11px;font-weight:600;background:var(--navy-10);color:var(--navy);white-space:nowrap}
+  .chip.tag::before{content:"#";opacity:.6}
+  .chip.grey{background:var(--g100);color:var(--g600)}
+  .status{display:inline-flex;align-items:center;gap:6px;font-size:12px;white-space:nowrap}
+  .dot{width:8px;height:8px;border-radius:50%;display:inline-block;flex-shrink:0}
+  .muted{color:var(--g500)}
+  .xs{font-size:11px}
+  .ico{width:14px;height:14px;display:inline-block;vertical-align:-2px;flex-shrink:0}
+  .ico.lg{width:16px;height:16px}
+
+  /* ===== Screen 1: order screen + molecule panel ===== */
+  .s1{display:grid;grid-template-columns:1fr 380px;height:720px}
+  .doc-area{background:var(--g100);padding:22px 40px;overflow:hidden;position:relative}
+  .doc-toolbar{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+  .doc-toolbar .title{font-size:17px;font-weight:700;color:var(--g800);flex:1}
+  .paper{background:#fff;max-width:640px;margin:0 auto;border-radius:6px;box-shadow:0 2px 10px #0000000f;padding:34px 46px;min-height:620px}
+  .paper .h{text-align:center;font-weight:800;font-size:16px;margin-bottom:4px}
+  .paper .meta{text-align:center;color:var(--g500);font-size:11.5px;margin-bottom:22px}
+  .paper .sec{margin-bottom:14px;line-height:1.75;color:var(--g700)}
+  .paper .sec b{color:var(--g800)}
+  .ref-line{background:var(--navy-5);border-right:3px solid var(--navy);padding:6px 10px;border-radius:4px;font-size:12px;color:var(--navy);margin-bottom:16px}
+  .mol-panel{border-right:1px solid var(--g200);background:#fff;display:flex;flex-direction:column}
+  .mol-tabs{display:flex;border-bottom:1px solid var(--g200);padding:0 12px}
+  .mol-tabs div{padding:12px 10px;font-weight:600;color:var(--g500);font-size:12.5px;border-bottom:2px solid transparent}
+  .mol-tabs div.on{color:var(--navy);border-color:var(--navy)}
+  .mol-body{padding:14px 16px;overflow:hidden;flex:1;display:flex;flex-direction:column;gap:16px}
+  .mol-sec h4{margin:0 0 8px;font-size:11.5px;color:var(--g500);font-weight:700;display:flex;align-items:center;gap:6px}
+  .mol-sec h4 .cnt{margin-inline-start:auto;font-weight:600;color:var(--g400)}
+  .chain{display:flex;flex-direction:column;gap:0}
+  .chain-item{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:8px;position:relative}
+  .chain-item:not(:last-child)::after{content:"";position:absolute;right:17px;top:28px;height:14px;border-right:2px dotted var(--g300)}
+  .chain-item .lvl{width:16px;height:16px;border-radius:50%;border:2px solid var(--g300);background:#fff;flex-shrink:0}
+  .chain-item.cur{background:var(--navy-5)}
+  .chain-item.cur .lvl{border-color:var(--navy);background:var(--navy)}
+  .chain-item .nm{font-weight:600;font-size:12.5px}
+  .chain-item .env{font-size:11px;color:var(--g500)}
+  .row-card{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--g200);border-radius:8px;margin-bottom:6px}
+  .row-card .nm{font-weight:600;font-size:12.5px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row-card.none{border-style:dashed;background:var(--g50)}
+  .row-card.none .nm{color:var(--g400);font-weight:500}
+  .progress{height:6px;border-radius:99px;background:var(--g100);overflow:hidden;margin:2px 0 10px}
+  .progress span{display:block;height:100%;background:var(--green);border-radius:99px}
+  .tags-line{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}
+  .mol-foot{border-top:1px solid var(--g200);padding:12px 16px;display:flex;gap:8px}
+
+  /* ===== Screen 2: tree ===== */
+  .s2{display:grid;grid-template-columns:1fr 270px;height:640px}
+  .tree-wrap{background:radial-gradient(circle,#dfe4ec 1px,transparent 1px) 0 0/18px 18px,#f7f9fc;position:relative;overflow:hidden;padding:26px 10px}
+  .tree-head{position:absolute;top:14px;right:18px;left:18px;display:flex;align-items:center;gap:8px}
+  .tree-head .ttl{font-weight:700;font-size:15px;flex:1}
+  .zoom{display:flex;border:1px solid var(--g200);border-radius:8px;background:#fff;overflow:hidden}
+  .zoom div{padding:5px 10px;font-weight:700;color:var(--g600);border-left:1px solid var(--g200)}
+  .zoom div:last-child{border-left:none}
+  .tree{display:flex;justify-content:center;margin-top:54px;direction:ltr}
+  .node{direction:rtl}
+  .tree ul{padding-top:22px;position:relative;display:flex;justify-content:center;margin:0;padding-right:0;padding-left:0}
+  .tree li{list-style:none;position:relative;padding:22px 7px 0;display:flex;flex-direction:column;align-items:center}
+  .tree li::before,.tree li::after{content:"";position:absolute;top:0;right:50%;border-top:2px solid #b8c2d3;width:50%;height:22px}
+  .tree li::after{right:auto;left:50%;border-left:2px solid #b8c2d3}
+  .tree li:only-child::after,.tree li:only-child::before{display:none}
+  .tree li:only-child{padding-top:0}
+  .tree li:first-child::before,.tree li:last-child::after{border:0 none}
+  .tree li:last-child::before{border-right:2px solid #b8c2d3;border-radius:0 6px 0 0}
+  .tree li:first-child::after{border-radius:6px 0 0 0}
+  .tree ul ul::before{content:"";position:absolute;top:0;left:50%;border-left:2px solid #b8c2d3;width:0;height:22px}
+  .tree>ul{padding-top:0}
+  .tree>ul>li{padding-top:0}
+  .tree>ul>li::before,.tree>ul>li::after{display:none}
+  .node{background:#fff;border:1px solid var(--g200);border-radius:10px;padding:9px 11px;width:168px;box-shadow:0 1px 4px #0f172a0d;text-align:right;position:relative}
+  .node .env{font-size:10.5px;color:var(--g500);font-weight:600;margin-bottom:2px}
+  .node .nm{font-weight:700;font-size:12px;line-height:1.35;margin-bottom:6px}
+  .node .st{display:flex;align-items:center;justify-content:space-between}
+  .node .ann{display:flex;gap:3px;margin-top:6px;flex-wrap:wrap}
+  .node .ann span{font-size:10px;background:var(--g100);color:var(--g600);border-radius:4px;padding:1px 5px}
+  .node.root{border-top:3px solid var(--navy)}
+  .node.cur{border:2px solid var(--navy);box-shadow:0 0 0 4px #1B3A6B1f}
+  .node.cur .you{position:absolute;top:-10px;left:10px;background:var(--navy);color:#fff;font-size:10px;border-radius:99px;padding:1px 8px;font-weight:700}
+  .node.none{border:1.5px dashed var(--g300);background:#fbfcfd;box-shadow:none}
+  .node.none .nm{color:var(--g400);font-weight:500}
+  .node.dim{opacity:.35}
+  .tree-side{border-right:1px solid var(--g200);padding:16px;display:flex;flex-direction:column;gap:18px;background:#fff}
+  .tree-side h4{margin:0 0 8px;font-size:11.5px;color:var(--g500)}
+  .legend-row{display:flex;align-items:center;gap:8px;margin-bottom:7px;font-size:12px}
+  .lg-box{width:26px;height:16px;border-radius:4px;border:1px solid var(--g300);background:#fff}
+  .check{display:flex;align-items:center;gap:7px;margin-bottom:7px;font-size:12px}
+  .cb{width:15px;height:15px;border:1.5px solid var(--g300);border-radius:4px;display:inline-flex;align-items:center;justify-content:center}
+  .cb.on{background:var(--navy);border-color:var(--navy)}
+  .cb.on::after{content:"";width:7px;height:4px;border:2px solid #fff;border-top:0;border-right:0;transform:rotate(-45deg) translate(1px,-1px)}
+
+  /* ===== Screen 3: modal ===== */
+  .s3{height:640px;position:relative;background:#0f172a66;display:flex;align-items:center;justify-content:center}
+  .s3 .bg{position:absolute;inset:0;background:var(--g100);z-index:0;filter:blur(1px);opacity:.35}
+  .modal{position:relative;z-index:1;background:#fff;border-radius:14px;width:720px;box-shadow:0 20px 60px #0f172a40;overflow:hidden}
+  .modal-h{padding:16px 22px;border-bottom:1px solid var(--g200);display:flex;align-items:center;gap:10px}
+  .modal-h h3{margin:0;font-size:16px;flex:1}
+  .modal-b{padding:18px 22px;display:flex;flex-direction:column;gap:14px}
+  .fl{font-size:11.5px;font-weight:700;color:var(--g500);margin-bottom:5px}
+  .field{border:1px solid var(--g200);border-radius:8px;padding:8px 11px;display:flex;align-items:center;gap:8px;background:#fff}
+  .field.locked{background:var(--g50);color:var(--g600)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .sec-pick{border:1px solid var(--g200);border-radius:10px;overflow:hidden}
+  .sec-pick .r{display:flex;align-items:center;gap:9px;padding:8px 12px;border-bottom:1px solid var(--g100)}
+  .sec-pick .r:last-child{border-bottom:0}
+  .sec-pick .r .t{flex:1}
+  .sec-pick .hd{background:var(--g50);font-weight:700;font-size:11.5px;color:var(--g500)}
+  .info{display:flex;gap:8px;align-items:flex-start;background:var(--blue-bg);color:#075985;border-radius:8px;padding:8px 11px;font-size:12px;line-height:1.55}
+  .modal-f{padding:14px 22px;border-top:1px solid var(--g200);display:flex;gap:8px;justify-content:flex-start}
+  .tag-picker{display:flex;flex-wrap:wrap;gap:6px}
+  .tag-picker .chip{padding:4px 10px;font-size:11.5px}
+  .tag-picker .chip.off{background:#fff;border:1px solid var(--g200);color:var(--g500)}
+  .tag-picker .chip.off::before{opacity:.4}
+
+  /* ===== Screen 4: editor ===== */
+  .s4{display:grid;grid-template-columns:240px 1fr;height:660px}
+  .outline{border-left:1px solid var(--g200);padding:14px;background:#fff}
+  .outline .it{display:flex;align-items:center;gap:7px;padding:6px 8px;border-radius:6px;font-size:12.5px;color:var(--g700)}
+  .outline .it.sub{padding-right:22px;font-size:12px}
+  .outline .it.on{background:var(--navy-5);color:var(--navy);font-weight:600}
+  .outline .it .lk{margin-inline-start:auto;color:var(--g400)}
+  .editor{background:var(--g100);padding:16px 30px;overflow:hidden}
+  .banner{display:flex;align-items:center;gap:10px;background:var(--amber-bg);border:1px solid #fcd34d;border-radius:10px;padding:10px 14px;margin-bottom:14px;color:#92400e}
+  .banner .t{flex:1;line-height:1.5}
+  .banner b{color:#78350f}
+  .ed-paper{background:#fff;border-radius:8px;max-width:760px;margin:0 auto;padding:24px 34px;box-shadow:0 2px 10px #0000000f}
+  .ed-sec{margin-bottom:12px}
+  .ed-sec .hdr{font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:8px}
+  .ed-sec .body{line-height:1.75;color:var(--g700);padding:8px 10px;border-radius:6px;border:1px solid transparent}
+  .ed-sec.own .body{border-color:var(--g200)}
+  .inh{border:1px solid #c9d3e3;border-radius:8px;background:#f5f7fb;overflow:hidden;margin-bottom:12px}
+  .inh-h{display:flex;align-items:center;gap:7px;background:#e8edf5;padding:5px 10px;font-size:11px;color:var(--navy);font-weight:700}
+  .inh-h .go{margin-inline-start:auto;font-weight:600;text-decoration:underline;cursor:pointer}
+  .inh .body{padding:9px 12px;line-height:1.75;color:var(--g600)}
+  .inh.changed{border-color:#fcd34d}
+  .inh.changed .inh-h{background:#fef3c7;color:#92400e}
+  del{background:#fee2e2;color:#b91c1c;text-decoration:line-through}
+  ins{background:#dcfce7;color:#15803d;text-decoration:none}
+
+  /* ===== Screen 5: catalog ===== */
+  .s5{height:auto}
+  .cat-top{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--g200)}
+  .cat-tabs{display:flex;gap:4px}
+  .cat-tabs div{padding:7px 14px;border-radius:8px;font-weight:600;color:var(--g500)}
+  .cat-tabs div.on{background:var(--navy-10);color:var(--navy)}
+  .search{flex:1;max-width:300px;border:1px solid var(--g200);border-radius:8px;padding:7px 11px;color:var(--g400)}
+  .filters{display:flex;gap:6px;padding:10px 20px;border-bottom:1px solid var(--g100);align-items:center}
+  .fchip{border:1px solid var(--g200);border-radius:999px;padding:4px 11px;font-size:12px;color:var(--g600);display:inline-flex;gap:5px;align-items:center}
+  .fchip.on{background:var(--navy);border-color:var(--navy);color:#fff}
+  .tbl{padding:6px 20px 16px}
+  .tr{display:grid;grid-template-columns:28px 2.3fr 1.2fr 1fr .8fr 1fr 1.6fr 1fr 30px;align-items:center;column-gap:12px;padding:10px 12px;border-radius:10px}
+  .tr.th{color:var(--g400);font-weight:700;font-size:11.5px;border-bottom:1px solid var(--g100);border-radius:0}
+  .tr.row{border-bottom:1px solid #f5f5f5}
+  .tr.row.exp{background:var(--g50);border-bottom:0;border-radius:10px 10px 0 0}
+  .nmcell{display:flex;align-items:center;gap:7px;min-width:0}
+  .nmcell .n{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .derived-badge{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:6px;background:var(--navy-10);color:var(--navy);flex-shrink:0}
+  .center{text-align:center}
+  .dprog{display:flex;align-items:center;gap:6px;justify-content:center}
+  .dprog .bar{width:46px;height:5px;background:var(--g100);border-radius:9px;overflow:hidden}
+  .dprog .bar span{display:block;height:100%;background:var(--green)}
+  .expand{background:var(--g50);border-radius:0 0 10px 10px;padding:4px 14px 12px 14px;margin-bottom:6px;border-bottom:1px solid var(--g200)}
+  .grp{font-size:11px;font-weight:700;color:var(--g500);padding:8px 40px 4px 0;display:flex;align-items:center;gap:6px}
+  .sub-row{display:grid;grid-template-columns:28px 2.3fr 1.2fr 1fr .8fr 1fr 1.6fr 1fr 30px;align-items:center;column-gap:12px;padding:7px 12px;border-radius:8px;background:#fff;margin-bottom:4px;border:1px solid var(--g100)}
+  .sub-row.none{background:transparent;border:1px dashed var(--g200)}
+  .sub-row.none .n{color:var(--g400);font-weight:500}
+  .indent{padding-right:14px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <defs>
+    <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-branch" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="12" r="2.5"/><path d="M6 7.5v9M6 12h4a4 4 0 0 0 4-4V8M15.5 12H14"/></symbol>
+    <symbol id="i-clip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m21 11-8.6 8.6a6 6 0 0 1-8.5-8.5l8.6-8.6a4 4 0 0 1 5.7 5.7l-8.6 8.6a2 2 0 0 1-2.8-2.8l7.9-7.9"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="2" y="17" width="6" height="5" rx="1"/><rect x="16" y="17" width="6" height="5" rx="1"/><path d="M12 7v5M5 17v-3h14v3"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="i-chevl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-dots" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 3H2l8 9.5V19l4 2v-8.5z"/></symbol>
+  </defs>
+</svg>
+
+<div class="page-head">
+  <h1>מולקולת פקודות: מוקאפים</h1>
+  <p>תרחיש לדוגמה: <b>מטה ראשי</b> מפיץ את "פקודת מבצע קיץ 2026". <b>אגף צפון</b> (הסביבה שלי) הוציא ממנה נגזרת, ושתיים מתוך שלוש היחידות שתחתיו הוציאו נגזרות משלהן.</p>
+</div>
+
+<!-- ============================ 1 ============================ -->
+<section class="screen">
+  <div class="screen-title"><span class="num">1</span><h2>מסך הפקודה + פאנל "מולקולה"</h2><span class="sub">נקודת הכניסה העיקרית: לשונית חדשה בצד מסך הפקודה</span></div>
+  <div class="frame">
+    <div class="topbar"><span class="logo">Chief</span><span class="env">אגף צפון ▾</span><span class="spacer"></span><span class="xs" style="opacity:.8">ישראל ישראלי</span></div>
+    <div class="s1">
+      <div class="doc-area">
+        <div class="doc-toolbar">
+          <span class="title">פקודת מבצע קיץ 2026: אגף צפון</span>
+          <span class="status"><span class="dot" style="background:var(--green)"></span>מבצעית</span>
+          <button class="btn"><svg class="ico"><use href="#i-tree"/></svg>תצוגת מולקולה</button>
+          <button class="btn primary"><svg class="ico"><use href="#i-branch"/></svg>הוצאת פקודה נגזרת</button>
+        </div>
+        <div class="paper">
+          <div class="h">פקודת מבצע קיץ 2026: אגף צפון</div>
+          <div class="meta">מס׳ פקודה 2026-114 · עדכון 2 · סימוכין צפ-2026-114</div>
+          <div class="ref-line"><svg class="ico"><use href="#i-up"/></svg> נגזרת מ: <b>פקודת מבצע קיץ 2026</b> · מטה ראשי · מס׳ 2026-031 (עדכון 3)</div>
+          <div class="sec"><b>1. כללי.</b> פקודה זו מפרטת את יישום פקודת המטה בגזרת אגף צפון ואת חלוקת האחריות בין יחידות האגף.</div>
+          <div class="sec"><b>2. מטרה.</b> היערכות מלאה של יחידות האגף לפעילות הקיץ עד ה־01.06.2026.</div>
+          <div class="sec" style="background:#f5f7fb;border-radius:6px;padding:6px 8px;border:1px solid #dbe2ee"><b>3. הגדרות</b> <span class="chip grey xs" style="margin-right:6px"><svg class="ico" style="width:11px;height:11px"><use href="#i-lock"/></svg>מפקודת האם</span><br>גזרה צפונית: מרחב הפעולה כהגדרתו בנספח א׳. שעת H: שעת הפתיחה בפעולה המבצעית.</div>
+          <div class="sec"><b>4. חלוקת אחריות.</b> יחידה 1: ציר מערבי. יחידה 2: ציר מרכזי. יחידה 3: עתודה.</div>
+          <div class="sec"><b>5. נספחים.</b> נספח א׳: מפת גזרה. נספח ב׳: לוח זמנים.</div>
+        </div>
+      </div>
+      <aside class="mol-panel">
+        <div class="mol-tabs"><div>פרטים</div><div>הערות</div><div class="on">מולקולה</div><div>היסטוריה</div></div>
+        <div class="mol-body">
+          <div class="mol-sec">
+            <h4><svg class="ico"><use href="#i-up"/></svg>שרשרת הפקודה</h4>
+            <div class="chain">
+              <div class="chain-item"><span class="lvl"></span><div><div class="nm">פקודת מבצע קיץ 2026</div><div class="env">מטה ראשי · עדכון 3</div></div></div>
+              <div class="chain-item cur"><span class="lvl"></span><div><div class="nm">פקודת מבצע קיץ 2026: אגף צפון</div><div class="env">אגף צפון · הפקודה הנוכחית</div></div></div>
+            </div>
+          </div>
+
+          <div class="mol-sec">
+            <h4><svg class="ico"><use href="#i-clip"/></svg>נספחים<span class="cnt">2</span></h4>
+            <div class="row-card"><span class="nm">נספח א׳: מפת גזרה</span><span class="status xs"><span class="dot" style="background:var(--green)"></span>מבצעית</span></div>
+            <div class="row-card"><span class="nm">נספח ב׳: לוח זמנים</span><span class="status xs"><span class="dot" style="background:var(--green)"></span>מבצעית</span></div>
+          </div>
+
+          <div class="mol-sec">
+            <h4><svg class="ico"><use href="#i-branch"/></svg>נגזרות בסביבות הבת<span class="cnt">2 מתוך 3 יחידות</span></h4>
+            <div class="progress"><span style="width:66%"></span></div>
+            <div class="row-card"><span class="nm">יחידה 1: פקודת מבצע קיץ</span><span class="status xs"><span class="dot" style="background:var(--green)"></span>מבצעית</span></div>
+            <div class="row-card"><span class="nm">יחידה 2: פקודת מבצע קיץ</span><span class="status xs"><span class="dot" style="background:var(--purple)"></span>בסבב אישורים</span></div>
+            <div class="row-card none"><span class="nm">יחידה 3: לא הוצאה נגזרת</span></div>
+          </div>
+
+          <div class="mol-sec">
+            <h4><svg class="ico"><use href="#i-tag"/></svg>נושאים</h4>
+            <div class="tags-line"><span class="chip tag">מבצע קיץ</span><span class="chip tag">היערכות לוגיסטית</span></div>
+            <div class="row-card"><span class="nm">הוראת אספקה לקיץ</span><span class="muted xs">אגף צפון</span></div>
+            <div class="row-card"><span class="nm">נוהל תחזוקת רכבים</span><span class="muted xs">אגף צפון</span></div>
+            <button class="btn ghost sm" style="align-self:flex-start">הצג עוד 4 ←</button>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <div class="notes">
+    <b>שרשרת:</b> רק פקודת האם הישירה. בגלל שאין דילוג רמות ויש אם אחת בלבד, השרשרת היא קו ישר.
+    <b>נגזרות:</b> סביבת האב רואה את התוכן של הנגזרות (לחיצה פותחת אותן). כיוון שהוצאת נגזרת היא רשות, "לא הוצאה נגזרת" מוצג באפור ולא כהתראה.
+    <b>סיווג:</b> נגזרת שהמשתמש לא מורשה לראות לא מופיעה בכלל, וגם לא נספרת ב"2 מתוך 3".
+  </div>
+</section>
+
+<!-- ============================ 2 ============================ -->
+<section class="screen">
+  <div class="screen-title"><span class="num">2</span><h2>תצוגת מולקולה (עץ)</h2><span class="sub">מסך מלא שנפתח מכפתור "תצוגת מולקולה"</span></div>
+  <div class="frame">
+    <div class="s2">
+      <div class="tree-wrap">
+        <div class="tree-head">
+          <span class="ttl">מולקולה: פקודת מבצע קיץ 2026</span>
+          <div class="zoom"><div>+</div><div>100%</div><div>−</div></div>
+          <button class="btn sm"><svg class="ico"><use href="#i-x"/></svg>סגירה</button>
+        </div>
+        <div class="tree">
+          <ul>
+            <li>
+              <div class="node root">
+                <div class="env">מטה ראשי</div>
+                <div class="nm">פקודת מבצע קיץ 2026</div>
+                <div class="st"><span class="status xs"><span class="dot" style="background:var(--green)"></span>מבצעית</span><span class="muted xs">עדכון 3</span></div>
+                <div class="ann"><span>נספח א׳</span><span>נספח ב׳</span><span>נספח ג׳</span></div>
+              </div>
+              <ul>
+                <li>
+                  <div class="node dim none">
+                    <div class="env">אגף מרכז</div>
+                    <div class="nm">לא הוצאה נגזרת</div>
+                  </div>
+                </li>
+                <li>
+                  <div class="node dim">
+                    <div class="env">אגף דרום</div>
+                    <div class="nm">פקודת מבצע קיץ: אגף דרום</div>
+                    <div class="st"><span class="status xs"><span class="dot" style="background:var(--green)"></span>מבצעית</span></div>
+                  </div>
+                </li>
+                <li>
+                  <div class="node cur"><span class="you">את/ה כאן</span>
+                    <div class="env">אגף צפון</div>
+                    <div class="nm">פקודת מבצע קיץ: אגף צפון</div>
+                    <div class="st"><span class="status xs"><span class="dot" style="background:var(--green)"></span>מבצעית</span><span class="muted xs">עדכון 2</span></div>
+                    <div class="ann"><span>נספח א׳</span><span>נספח ב׳</span></div>
+                  </div>
+                  <ul>
+                    <li><div class="node none"><div class="env">יחידה 3</div><div class="nm">לא הוצאה נגזרת</div></div></li>
+                    <li><div class="node"><div class="env">יחידה 2</div><div class="nm">פקודת מבצע קיץ: יחידה 2</div><div class="st"><span class="status xs"><span class="dot" style="background:var(--purple)"></span>בסבב אישורים</span></div><div class="ann"><span>נספח א׳</span></div></div></li>
+                    <li><div class="node"><div class="env">יחידה 1</div><div class="nm">פקודת מבצע קיץ: יחידה 1</div><div class="st"><span class="status xs"><span class="dot" style="background:var(--green)"></span>מבצעית</span></div></div></li>
+                  </ul>
+                </li>
+              </ul>
+            </li>
+          </ul>
+        </div>
+      </div>
+      <aside class="tree-side">
+        <div>
+          <h4>מקרא</h4>
+          <div class="legend-row"><span class="lg-box" style="border:2px solid var(--navy)"></span>הפקודה הנוכחית</div>
+          <div class="legend-row"><span class="lg-box"></span>פקודה נגזרת</div>
+          <div class="legend-row"><span class="lg-box" style="border-style:dashed"></span>לא הוצאה נגזרת</div>
+          <div class="legend-row"><span class="lg-box" style="opacity:.35"></span>ענף שאינו בשרשרת שלי</div>
+        </div>
+        <div>
+          <h4>הצגה</h4>
+          <div class="check"><span class="cb on"></span>נספחים על הכרטיסים</div>
+          <div class="check"><span class="cb on"></span>סביבות ללא נגזרת</div>
+          <div class="check"><span class="cb"></span>הצג רק את הענף שלי</div>
+        </div>
+        <div>
+          <h4>סינון לפי סטטוס</h4>
+          <div class="check"><span class="cb on"></span>מבצעית</div>
+          <div class="check"><span class="cb on"></span>בהכנה / בסבב אישורים</div>
+          <div class="check"><span class="cb"></span>התבטלה</div>
+        </div>
+        <div>
+          <h4>פקודות באותו נושא</h4>
+          <div class="tags-line"><span class="chip tag">מבצע קיץ</span></div>
+          <div class="muted xs" style="line-height:1.6">6 פקודות נוספות שמתויגות באותו נושא. לחיצה פותחת אותן כרשימה ולא כקווים בעץ.</div>
+        </div>
+      </aside>
+    </div>
+  </div>
+  <div class="notes">
+    <b>מה כל סביבה רואה בעץ:</b> לפי ההחלטה ש"אחיות לא רואות אבל האב כן", אגף צפון רואה את הענף שלו במלואו ואת פקודת האם. <b>שאלה פתוחה:</b> האם האחיות (אגף דרום, אגף מרכז) מופיעות בכלל? כאן הן מוצגות מעומעמות, עם שם וסטטוס בלבד וללא אפשרות לפתוח אותן. אפשרות אחרת היא להסתיר אותן לגמרי. המטה הראשי רואה את כל העץ.
+  </div>
+</section>
+
+<!-- ============================ 3 ============================ -->
+<section class="screen">
+  <div class="screen-title"><span class="num">3</span><h2>הוצאת פקודה נגזרת</h2><span class="sub">פעולה על פקודה שהתקבלה מסביבת האב הישירה (מתפריט השורה בקטלוג או מתוך מסך הפקודה)</span></div>
+  <div class="frame">
+    <div class="s3">
+      <div class="bg"></div>
+      <div class="modal">
+        <div class="modal-h"><svg class="ico lg" style="color:var(--navy)"><use href="#i-branch"/></svg><h3>הוצאת פקודה נגזרת</h3><svg class="ico lg muted"><use href="#i-x"/></svg></div>
+        <div class="modal-b">
+          <div>
+            <div class="fl">פקודת אם</div>
+            <div class="field locked"><svg class="ico"><use href="#i-lock"/></svg><b>פקודת מבצע קיץ 2026</b><span class="muted">· מטה ראשי · מס׳ 2026-031 · עדכון 3</span></div>
+          </div>
+          <div class="grid2">
+            <div><div class="fl">שם הפקודה הנגזרת</div><div class="field">פקודת מבצע קיץ 2026: אגף צפון</div></div>
+            <div><div class="fl">תבנית</div><div class="field" style="justify-content:space-between">תבנית פקודה מבצעית <svg class="ico muted"><use href="#i-chev"/></svg></div></div>
+          </div>
+          <div>
+            <div class="fl">סעיפים לייבוא מפקודת האם (יסומנו וינעלו לעריכה)</div>
+            <div class="sec-pick">
+              <div class="r hd"><span class="cb"></span><span class="t">סעיף בפקודת האם</span><span>נספחים</span></div>
+              <div class="r"><span class="cb"></span><span class="t">1. כללי</span><span class="muted xs">—</span></div>
+              <div class="r"><span class="cb on"></span><span class="t">2. מטרה</span><span class="muted xs">—</span></div>
+              <div class="r"><span class="cb on"></span><span class="t">3. הגדרות</span><span class="muted xs">נספח א׳</span></div>
+              <div class="r"><span class="cb"></span><span class="t">4. שלבי הפעולה</span><span class="muted xs">—</span></div>
+              <div class="r"><span class="cb on"></span><span class="t">5. בטיחות</span><span class="muted xs">נספח ג׳</span></div>
+            </div>
+          </div>
+          <div>
+            <div class="fl">נושאים <span class="muted" style="font-weight:500">(מתוך רשימה מוגדרת. הנושאים של פקודת האם נבחרים כברירת מחדל)</span></div>
+            <div class="tag-picker">
+              <span class="chip tag">מבצע קיץ</span><span class="chip tag">היערכות לוגיסטית</span><span class="chip tag off">בטיחות</span><span class="chip tag off">כוח אדם</span><span class="chip tag off">תקשוב</span><span class="chip tag off">אימונים</span>
+            </div>
+          </div>
+          <div class="info"><svg class="ico" style="margin-top:2px"><use href="#i-info"/></svg><span>אפשר לגזור רק מפקודות של סביבת האב הישירה (מטה ראשי). הפקודה הנגזרת תעבור סבב אישורים והפצה עצמאיים, והסימוכין לפקודת האם יתווסף אליה אוטומטית.</span></div>
+        </div>
+        <div class="modal-f"><button class="btn primary">יצירת טיוטה</button><button class="btn">ביטול</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <b>אין דילוג רמות:</b> הפעולה זמינה רק על פקודות שהגיעו מסביבת האב הישירה. בטופס "מסמך חדש" השדה "נגזרת מ..." מציע רק אותן.
+    <b>אם אחת:</b> שדה פקודת האם נעול ואי אפשר לבחור בו יותר מפקודה אחת.
+    <b>סיווג:</b> אם המשתמש לא מורשה לפקודת האם, הוא לא רואה אותה, ולכן גם לא יכול להגיע לפעולה הזו.
+  </div>
+</section>
+
+<!-- ============================ 4 ============================ -->
+<section class="screen">
+  <div class="screen-title"><span class="num">4</span><h2>עריכת נגזרת: סעיפים נעולים ועדכון בפקודת האם</h2><span class="sub">מסך העריכה הקיים, עם סעיפים מיובאים ונעולים</span></div>
+  <div class="frame">
+    <div class="s4">
+      <aside class="outline">
+        <div class="fl" style="margin-bottom:8px">מבנה הפקודה</div>
+        <div class="it">1. כללי</div>
+        <div class="it">2. מטרה<svg class="ico lk"><use href="#i-lock"/></svg></div>
+        <div class="it on">3. הגדרות<svg class="ico lk" style="color:var(--amber)"><use href="#i-alert"/></svg></div>
+        <div class="it">4. חלוקת אחריות</div>
+        <div class="it sub">4.1 יחידה 1</div>
+        <div class="it sub">4.2 יחידה 2</div>
+        <div class="it">5. בטיחות<svg class="ico lk"><use href="#i-lock"/></svg></div>
+        <div class="it">נספחים</div>
+      </aside>
+      <div class="editor">
+        <div class="banner">
+          <svg class="ico lg"><use href="#i-alert"/></svg>
+          <div class="t"><b>פקודת האם עודכנה</b> (עדכון 3, 14.07.2026). סעיף אחד שיובא לפקודה זו השתנה. יש לאשר את הנוסח החדש לפני הוצאת עדכון.</div>
+          <button class="btn sm">השוואת גרסאות</button>
+          <button class="btn sm primary">קבלת השינויים</button>
+        </div>
+        <div class="ed-paper">
+          <div class="ed-sec own"><div class="hdr">1. כללי</div><div class="body">פקודה זו מפרטת את יישום פקודת המטה בגזרת אגף צפון ואת חלוקת האחריות בין יחידות האגף.</div></div>
+          <div class="ed-sec"><div class="hdr">2. מטרה</div></div>
+          <div class="inh">
+            <div class="inh-h"><svg class="ico"><use href="#i-lock"/></svg>מפקודת האם · מטה ראשי · סעיף 2<span class="go">פתח במקור</span></div>
+            <div class="body">היערכות מלאה של כלל היחידות לפעילות הקיץ עד ה־01.06.2026.</div>
+          </div>
+          <div class="ed-sec"><div class="hdr">3. הגדרות</div></div>
+          <div class="inh changed">
+            <div class="inh-h"><svg class="ico"><use href="#i-alert"/></svg>מפקודת האם · סעיף 3 · עודכן בפקודת האם<span class="go">פתח במקור</span></div>
+            <div class="body">גזרה צפונית: מרחב הפעולה כהגדרתו בנספח א׳. שעת H: שעת הפתיחה <del>בפעולה המבצעית</del> <ins>בשלב א׳ של הפעולה</ins>. <ins>שעת H+: שש שעות לאחר שעת H.</ins></div>
+          </div>
+          <div class="ed-sec own"><div class="hdr">4. חלוקת אחריות</div><div class="body">יחידה 1: ציר מערבי. יחידה 2: ציר מרכזי. יחידה 3: עתודה.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <b>נעילה:</b> סעיף מיובא מוצג כבלוק עם רקע כחלחל ומנעול. אי אפשר לערוך אותו, אפשר רק להסיר אותו או לפתוח את המקור. סעיפים "שלי" נערכים כרגיל.
+    <b>עדכון באם:</b> הסעיף לא מתעדכן לבד, כדי שנוסח פקודה מבצעית לא ישתנה בלי אישור. המשתמש רואה את ההבדלים ומאשר, והפעולה הזו פותחת עדכון לנגזרת.
+    <b>שאלה פתוחה:</b> האם זו ההתנהגות הרצויה, או שעדכון באם צריך לעדכן אוטומטית את הטיוטה?
+  </div>
+</section>
+
+<!-- ============================ 5 ============================ -->
+<section class="screen">
+  <div class="screen-title"><span class="num">5</span><h2>קטלוג: נגזרות, נספחים ותגיות</h2><span class="sub">לשונית "מסמכים שהופצו"</span></div>
+  <div class="frame s5">
+    <div class="cat-top">
+      <div class="cat-tabs"><div>טיוטות</div><div>הפצה</div><div class="on">מסמכים שהופצו</div><div>ארכיון</div></div>
+      <span style="flex:1"></span>
+      <div class="search">חיפוש מסמך…</div>
+    </div>
+    <div class="filters">
+      <span class="fchip"><svg class="ico"><use href="#i-filter"/></svg>סינון</span>
+      <span class="fchip on"><svg class="ico"><use href="#i-tag"/></svg>מבצע קיץ ✕</span>
+      <span class="fchip"><svg class="ico"><use href="#i-branch"/></svg>התקבלו מסביבת האב</span>
+      <span class="fchip">נגזרות שלי</span>
+    </div>
+    <div class="tbl">
+      <div class="tr th"><span></span><span>שם המסמך</span><span>נושאים</span><span class="center">מס׳ פקודה</span><span class="center">עדכון</span><span class="center">תאריך תחולה</span><span class="center">נגזרות בסביבות הבת</span><span>סטטוס</span><span></span></div>
+
+      <!-- received from parent -->
+      <div class="tr row">
+        <span></span>
+        <span class="nmcell"><span class="n">פקודת מבצע קיץ 2026</span><span class="chip grey xs">מטה ראשי</span></span>
+        <span><span class="chip tag">מבצע קיץ</span></span>
+        <span class="center muted">2026-031</span><span class="center muted">3</span><span class="center muted">01/05/2026</span>
+        <span class="center"><button class="btn sm"><svg class="ico"><use href="#i-branch"/></svg>הוצאת נגזרת</button></span>
+        <span class="status"><span class="dot" style="background:var(--green)"></span>מבצעית</span>
+        <svg class="ico muted"><use href="#i-dots"/></svg>
+      </div>
+
+      <!-- my derived, expanded -->
+      <div class="tr row exp">
+        <svg class="ico muted"><use href="#i-chev"/></svg>
+        <span class="nmcell"><span class="derived-badge" title="נגזרת מ: פקודת מבצע קיץ 2026 · מטה ראשי"><svg class="ico" style="width:12px;height:12px"><use href="#i-branch"/></svg></span><span class="n">פקודת מבצע קיץ 2026: אגף צפון</span></span>
+        <span style="display:flex;gap:4px"><span class="chip tag">מבצע קיץ</span><span class="chip grey">עוד 1</span></span>
+        <span class="center muted">2026-114</span><span class="center muted">2</span><span class="center muted">10/05/2026</span>
+        <span class="dprog"><span class="bar"><span style="width:66%"></span></span><span class="xs">2/3</span></span>
+        <span class="status"><span class="dot" style="background:var(--green)"></span>מבצעית</span>
+        <svg class="ico muted"><use href="#i-dots"/></svg>
+      </div>
+      <div class="expand">
+        <div class="grp"><svg class="ico"><use href="#i-clip"/></svg>נספחים</div>
+        <div class="sub-row"><span></span><span class="nmcell indent"><span class="n">נספח א׳: מפת גזרה</span></span><span></span><span class="center muted xs">2026-114/א</span><span class="center muted">1</span><span class="center muted">10/05/2026</span><span></span><span class="status"><span class="dot" style="background:var(--green)"></span>מבצעית</span><span></span></div>
+        <div class="sub-row"><span></span><span class="nmcell indent"><span class="n">נספח ב׳: לוח זמנים</span></span><span></span><span class="center muted xs">2026-114/ב</span><span class="center muted">2</span><span class="center muted">10/05/2026</span><span></span><span class="status"><span class="dot" style="background:var(--green)"></span>מבצעית</span><span></span></div>
+        <div class="grp"><svg class="ico"><use href="#i-branch"/></svg>נגזרות בסביבות הבת</div>
+        <div class="sub-row"><span></span><span class="nmcell indent"><span class="n">פקודת מבצע קיץ</span><span class="chip grey xs">יחידה 1</span></span><span></span><span class="center muted xs">2026-307</span><span class="center muted">1</span><span class="center muted">15/05/2026</span><span></span><span class="status"><span class="dot" style="background:var(--green)"></span>מבצעית</span><svg class="ico muted"><use href="#i-eye"/></svg></div>
+        <div class="sub-row"><span></span><span class="nmcell indent"><span class="n">פקודת מבצע קיץ</span><span class="chip grey xs">יחידה 2</span></span><span></span><span class="center muted xs">2026-412</span><span class="center muted">—</span><span class="center muted">—</span><span></span><span class="status"><span class="dot" style="background:var(--purple)"></span>בסבב אישורים</span><svg class="ico muted"><use href="#i-eye"/></svg></div>
+        <div class="sub-row none"><span></span><span class="nmcell indent"><span class="n">יחידה 3: לא הוצאה נגזרת</span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+      </div>
+
+      <div class="tr row">
+        <span></span>
+        <span class="nmcell"><span class="n">הוראת אספקה לקיץ</span></span>
+        <span style="display:flex;gap:4px"><span class="chip tag">מבצע קיץ</span><span class="chip tag">היערכות לוגיסטית</span></span>
+        <span class="center muted">2026-120</span><span class="center muted">1</span><span class="center muted">20/05/2026</span>
+        <span class="center muted">—</span>
+        <span class="status"><span class="dot" style="background:var(--green)"></span>מבצעית</span>
+        <svg class="ico muted"><use href="#i-dots"/></svg>
+      </div>
+    </div>
+  </div>
+  <div class="notes">
+    <b>אייקון ענף</b> ליד השם מסמן פקודה נגזרת, וב־tooltip מופיעה פקודת האם. בהרחבת שורה הנספחים והנגזרות מוצגים <b>בשתי קבוצות נפרדות</b>, כי מדובר בשני סוגי קשר שונים.
+    <b>עמודת "נגזרות בסביבות הבת"</b> בנויה כמו עמודת וידוא הקבלה הקיימת. בפקודה שהתקבלה מסביבת האב מופיע במקומה כפתור "הוצאת נגזרת".
+    <b>תגיות:</b> מסנן לפי נושא מתוך הרשימה המוגדרת.
+  </div>
+</section>
+
+<div style="height:40px"></div>
+</body>
+</html>
