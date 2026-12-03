@@ -7,30 +7,40 @@ interface PersonalPageProps {
   navigate: (path: string) => void;
 }
 
-// Demo switches for the "no permissions" state, remembered for the browser tab:
-//   ?perm=none  → show the no-permissions screen   (?perm=all to go back)
-//   ?env=has|none → user has an environment (but no admin rights) / has none
-function readDemoParam(key: string, storageKey: string, allowed: string[]): string | null {
-  const param = new URLSearchParams(window.location.search).get(key);
+// Demo-only: which permissions state the personal area shows. Picked from the
+// switcher at the bottom-left of the page, and remembered for the browser tab.
+// The URL can also preset it: ?perm=none&env=has|none  (?perm=all for the normal view).
+type DemoMode = 'all' | NoPermScenario;
+const DEMO_MODES: Array<{ id: DemoMode; label: string }> = [
+  { id: 'all', label: 'עם הרשאות' },
+  ...NO_PERM_SCENARIOS,
+];
+const STORAGE_KEY = 'chief-perm-mode';
+
+function readDemoMode(): DemoMode {
+  const params = new URLSearchParams(window.location.search);
+  const perm = params.get('perm');
+  let fromUrl: DemoMode | null = null;
+  if (perm === 'all') fromUrl = 'all';
+  else if (perm === 'none') fromUrl = params.get('env') === 'none' ? 'no-env' : 'has-env';
   try {
-    if (param && allowed.includes(param)) sessionStorage.setItem(storageKey, param);
-    return (param && allowed.includes(param)) ? param : sessionStorage.getItem(storageKey);
+    if (fromUrl) sessionStorage.setItem(STORAGE_KEY, fromUrl);
+    const stored = sessionStorage.getItem(STORAGE_KEY);
+    return fromUrl ?? (DEMO_MODES.some(m => m.id === stored) ? stored as DemoMode : 'all');
   } catch {
-    return param;
+    return fromUrl ?? 'all';
   }
 }
-const readHasPermissions = () => readDemoParam('perm', 'chief-perm', ['none', 'all']) !== 'none';
-const readScenario = (): NoPermScenario => readDemoParam('env', 'chief-perm-env', ['has', 'none']) === 'none' ? 'no-env' : 'has-env';
 
-// Capture the params as soon as the app loads, before in-app navigation drops them.
-readHasPermissions();
-readScenario();
+// Capture the URL params as soon as the app loads, before in-app navigation drops them.
+readDemoMode();
 
 export function PersonalPage({ navigate }: PersonalPageProps) {
-  const hasPermissions = readHasPermissions();
-  const [scenario, setScenario] = useState<NoPermScenario>(readScenario);
-  const remember = (k: string, v: string) => { try { sessionStorage.setItem(k, v); } catch { /* ignore */ } };
-  const pickScenario = (sc: NoPermScenario) => { setScenario(sc); remember('chief-perm-env', sc === 'no-env' ? 'none' : 'has'); };
+  const [mode, setMode] = useState<DemoMode>(readDemoMode);
+  const pickMode = (m: DemoMode) => {
+    setMode(m);
+    try { sessionStorage.setItem(STORAGE_KEY, m); } catch { /* ignore */ }
+  };
   return (
     <div style={{
       width: '100%',
@@ -42,21 +52,19 @@ export function PersonalPage({ navigate }: PersonalPageProps) {
     }} dir="rtl">
       <TopNavbar showBackArrow={true} isPersonalAreaActive={true} navigate={navigate} />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        <PersonalArea hasPermissions={hasPermissions} noPermScenario={scenario} />
+        <PersonalArea hasPermissions={mode === 'all'} noPermScenario={mode === 'all' ? 'has-env' : mode} />
       </div>
 
-      {/* Demo-only switcher between the two no-permissions scenarios */}
-      {!hasPermissions && (
-        <div className="fixed bottom-5 left-5 z-[9000] flex items-center gap-1 rounded-2xl bg-white/90 backdrop-blur border border-gray-200 shadow-lg p-1.5">
-          <span className="text-[11px] text-gray-400 px-1.5">מצב</span>
-          {NO_PERM_SCENARIOS.map(({ id, label }) => (
-            <button key={id} data-demo={`מצב-${id}`} onClick={() => pickScenario(id)}
-              className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${scenario === id ? 'bg-[#1B3A6B] text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
+      {/* Demo-only switcher, always visible */}
+      <div className="fixed bottom-5 left-5 z-[9000] flex items-center gap-1 rounded-2xl bg-white/90 backdrop-blur border border-gray-200 shadow-lg p-1.5">
+        <span className="text-[11px] text-gray-400 px-1.5">תצוגה</span>
+        {DEMO_MODES.map(({ id, label }) => (
+          <button key={id} data-demo={`מצב-${id}`} onClick={() => pickMode(id)}
+            className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${mode === id ? 'bg-[#1B3A6B] text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
