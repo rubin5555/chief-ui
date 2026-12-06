@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { createPortal } from 'react-dom';
 import { AlertTriangle, FileText, Check, Info } from 'lucide-react';
 
 /** A draft that shares the same order number + update number as the document being distributed. */
@@ -46,26 +47,27 @@ interface Props {
   overwritten: OverwrittenDraft[];
   onCancel: () => void;
   onConfirm: () => void;
-  /** Render inside a parent modal (absolute) instead of fullscreen (fixed). */
-  inline?: boolean;
 }
 
 /**
  * Distribution confirmation. When other drafts share the same order + update number,
  * the dialog lists them and requires an explicit acknowledgement before distributing.
  */
-export function DistributeConfirmModal({ docName, orderNum, updateNum, overwritten, onCancel, onConfirm, inline }: Props) {
+export function DistributeConfirmModal({ docName, orderNum, updateNum, overwritten, onCancel, onConfirm }: Props) {
   const [ack, setAck] = useState(false);
   const hasConflicts = overwritten.length > 0;
   const canConfirm = !hasConflicts || ack;
 
-  return (
-    <div className={`${inline ? 'absolute rounded-2xl overflow-hidden z-20' : 'fixed z-[99999]'} inset-0 flex items-center justify-center`}
+  // Portal to <body> so the dialog always gets the full viewport, even when opened from inside another modal.
+  return createPortal(
+    <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4"
       style={{ background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(2px)' }}
       onClick={onCancel}>
-      <div dir="rtl" className="bg-white rounded-3xl shadow-2xl px-8 py-7 flex flex-col gap-4 mx-6"
-        style={{ width: hasConflicts ? 460 : 400, maxWidth: 'calc(100% - 3rem)' }}
+      <div dir="rtl" className="bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden"
+        style={{ width: hasConflicts ? 460 : 400, maxWidth: '100%', maxHeight: '100%' }}
         onClick={e => e.stopPropagation()}>
+       {/* Scrollable body: on short screens the content scrolls and the buttons stay visible */}
+       <div className="flex flex-col gap-4 px-8 pt-7 pb-4 overflow-y-auto min-h-0 *:shrink-0">
 
         {hasConflicts && (
           <div className="w-11 h-11 rounded-full flex items-center justify-center self-center"
@@ -153,7 +155,9 @@ export function DistributeConfirmModal({ docName, orderNum, updateNum, overwritt
           </>
         )}
 
-        <div className="flex gap-3 justify-center w-full">
+       </div>
+
+        <div className="flex gap-3 justify-center px-8 pb-7 pt-1 flex-shrink-0">
           <button onClick={onCancel}
             className="flex-1 py-2.5 rounded-xl text-sm font-medium text-gray-500 border border-gray-200 hover:bg-gray-50 transition-colors">
             לא כרגע
@@ -165,7 +169,8 @@ export function DistributeConfirmModal({ docName, orderNum, updateNum, overwritt
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
