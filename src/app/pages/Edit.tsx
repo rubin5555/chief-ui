@@ -2689,10 +2689,12 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
     if (hasFixes) return;
     // Mock: the logged-in user is the first authorized approver of the active stage
     const approverName = activeStage.users[0];
-    onApprove({ rank: activeStage.rank, name: approverName, signatureData });
+    onApprove({ rank: activeStage.rank, name: approverName, signatureData: signatureData ?? USER_SIGNATURES[0] });
     const now = new Date();
     const at = `${now.toLocaleDateString('he-IL')} ${now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
-    setApprovals(prev => ({ ...prev, [currentActiveIdx]: { name: approverName, signatureData, at } }));
+    // Approving always leaves a signature: the one picked, or the approver's main signature
+    const sig = signatureData ?? USER_SIGNATURES[0];
+    setApprovals(prev => ({ ...prev, [currentActiveIdx]: { name: approverName, signatureData: sig, at } }));
     setSignatureData(null);
     const nextActive = currentActiveIdx + 1;
     if (nextActive < approverStages.length) {
@@ -2843,9 +2845,9 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
                 )}
 
                 {/* Signature area — editable for the active stage, read-only once approved */}
-                {(isSelectedActive || selectedApproval?.signatureData) && (
+                {(isSelectedActive || selectedApproval) && (
                   <div className="flex flex-col gap-1.5 mt-1">
-                    <span className="text-xs font-semibold text-gray-600">חתימת המאשר</span>
+                    <span className="text-xs font-semibold text-gray-600">{selectedApproval ? `חתימת ${currentStage.rank} ${selectedApproval.name}` : 'חתימת המאשר'}</span>
                     <div className="rounded-xl flex flex-col items-center justify-between overflow-hidden px-4 py-3 relative"
                       style={{ background: '#F3F4F6', height: 130 }}>
                       <div className="flex-1 flex items-center justify-center w-full relative">
