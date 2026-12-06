@@ -2868,7 +2868,7 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
         {showDistributePrompt && (() => {
           const overwritten = getOverwrittenDrafts(orderNum, updateNum, docName);
           return (
-            <DistributeConfirmModal inline
+            <DistributeConfirmModal
               docName={docName} orderNum={orderNum} updateNum={updateNum} overwritten={overwritten}
               onCancel={() => { setShowDistributePrompt(false); onApprove(); }}
               onConfirm={() => onDistribute(overwritten.length)} />
@@ -3495,6 +3495,7 @@ export function Edit({ navigate, doc }: EditProps) {
   const sigSectionRef = useRef<HTMLDivElement>(null);
   const [showDistributeModal, setShowDistributeModal] = useState(false);
   const [overwrittenCount, setOverwrittenCount] = useState(0);
+  const docTitle = doc?.name ?? 'שם הפקודה';
   const distOrderNum = doc?.orderNum ?? '001';
   const distUpdateNum = '1';
   const distOverwritten = getOverwrittenDrafts(distOrderNum, distUpdateNum, doc?.name);
@@ -5011,7 +5012,7 @@ export function Edit({ navigate, doc }: EditProps) {
           onApprove={(sig) => { setApproverSigs(prev => [...prev, sig]); }}
           onReject={() => { setShowApprovalRound(false); setDocStatus('בהכנה'); }}
           onDistribute={(n) => { setShowApprovalRound(false); setOverwrittenCount(n); setDocStatus('מבצעית'); setShowShareModal(true); }}
-          docName={name} orderNum={distOrderNum} updateNum={distUpdateNum}
+          docName={docTitle} orderNum={distOrderNum} updateNum={distUpdateNum}
         />
       )}
       {showViduyKabalah && (
@@ -5022,7 +5023,7 @@ export function Edit({ navigate, doc }: EditProps) {
       )}
       {showDistributeModal && (
         <DistributeConfirmModal
-          docName={name} orderNum={distOrderNum} updateNum={distUpdateNum} overwritten={distOverwritten}
+          docName={docTitle} orderNum={distOrderNum} updateNum={distUpdateNum} overwritten={distOverwritten}
           onCancel={() => setShowDistributeModal(false)}
           onConfirm={() => { setShowDistributeModal(false); setOverwrittenCount(distOverwritten.length); setDocStatus('מבצעית'); setShowShareModal(true); }} />
       )}
@@ -5091,7 +5092,7 @@ export function Edit({ navigate, doc }: EditProps) {
       })()}
       {showShareModal && (
         <ShareDocModal
-          docName={name}
+          docName={docTitle}
           onClose={() => setShowShareModal(false)}
           onSend={() => { setShowShareModal(false); setDistributeProgress(0); setDistributeComplete(false); setShowDistributeProgress(true); }}
         />
