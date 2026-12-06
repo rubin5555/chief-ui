@@ -1,12 +1,11 @@
-import { Info, User, Eye, Send, CheckCircle, Share2, FileText, PenLine, List, Search, Folder, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, Lock, type LucideIcon} from 'lucide-react';
+import { Info, User, FileText, PenLine, List, Search, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, type LucideIcon} from 'lucide-react';
 import { useState, useRef, useEffect, type ReactNode } from 'react';
-import { ImportDropdown } from './ImportDropdown';
-import { CustomSelect } from './CustomSelect';
-import { DatePicker } from './DatePicker';
-import { DateTimePicker } from './DateTimePicker';
-import { SystemIcon } from './SystemIcon';
-import { NoPermissionsState, type NoPermScenario } from './NoPermissionsState';
-import { TableDesignModal, fieldShapeOf, fieldTypeOf, FIELD_TYPE_LABELS, type FieldDataType, type FieldDesign } from './TableDesignModal';
+import { ImportDropdown } from '../../ImportDropdown';
+import { CustomSelect } from '../../CustomSelect';
+import { DatePicker } from '../../DatePicker';
+import { DateTimePicker } from '../../DateTimePicker';
+import { SystemIcon } from '../../SystemIcon';
+import { TableDesignModal, fieldShapeOf, fieldTypeOf, FIELD_TYPE_LABELS, type FieldDataType, type FieldDesign } from '../../TableDesignModal';
 
 // Type badge (icon + colour) for source-field chips
 const FIELD_TYPE_BADGE: Record<FieldDataType, { Icon: LucideIcon; bg: string; fg: string }> = {
@@ -16,12 +15,6 @@ const FIELD_TYPE_BADGE: Record<FieldDataType, { Icon: LucideIcon; bg: string; fg
   table:  { Icon: Table2,       bg: '#E6ECF5', fg: '#1B3A6B' },
   list:   { Icon: List,         bg: '#E0F4F1', fg: '#0F766E' },
 };
-
-const ENV_PEOPLE_OPTIONS = [
-  'אבי כהן', 'שרה לוי', 'משה ישראלי', 'רחל דוד', 'יוסף מזרחי',
-  'מירי פרץ', 'דני אברהם', 'לאה כץ', 'אורן שמש', 'נועה גרין',
-  'יעקב בן-דוד', 'תמר ברק', 'עמי שלו', 'ריקי נחום', 'גיל אלון',
-];
 
 const LIST_DOCS_DATA = [
   { id: 'd1', name: 'נוהל בטיחות 2026',  cmdNum: '001', update: 'גרסה 2', environment: 'ארגון א׳', docType: 'נוהל',  lastUpdate: '10/05/2026', refNum: '1001', status: 'טיוטה',
@@ -191,9 +184,9 @@ const PERSONAL_LISTS = [
 ];
 
 /* ── Filter section helper (mirrors Catalog's SearchableCheckboxSection / SimpleCheckboxSection) ── */
-function ImportFilterSection({ title, options, selected, onChange, searchable = false }: {
+const ImportFilterSection = ({ title, options, selected, onChange, searchable = false }: {
   title: string; options: string[]; selected: string[]; onChange: (v: string[]) => void; searchable?: boolean;
-}) {
+}) => {
   const [q, setQ] = useState('');
   const visible = searchable ? options.filter(o => o.includes(q)) : options;
   const toggle = (opt: string) =>
@@ -221,221 +214,7 @@ function ImportFilterSection({ title, options, selected, onChange, searchable = 
       </div>
     </div>
   );
-}
-
-function SearchableSelect({ value, onChange, placeholder = 'חפש...', options = ENV_PEOPLE_OPTIONS, noBorder = false }: {
-  value: string; onChange: (v: string) => void; placeholder?: string; options?: string[]; noBorder?: boolean;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const [dropPos, setDropPos] = useState<{ top: number; left: number; width: number } | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const dropRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setTimeout(() => inputRef.current?.focus(), 50);
-    const h = (e: MouseEvent) => {
-      if (triggerRef.current && !triggerRef.current.contains(e.target as Node) &&
-          dropRef.current && !dropRef.current.contains(e.target as Node)) {
-        setIsOpen(false); setSearch('');
-      }
-    };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [isOpen]);
-
-  const open = () => {
-    if (triggerRef.current) {
-      const r = triggerRef.current.getBoundingClientRect();
-      const dropH = Math.min(options.length * 40 + 52, 260);
-      const spaceBelow = window.innerHeight - r.bottom;
-      const top = spaceBelow < dropH + 8 ? r.top - dropH - 4 : r.bottom + 4;
-      setDropPos({ top, left: r.left, width: r.width });
-    }
-    setIsOpen(p => !p);
-  };
-
-  const select = (opt: string) => { onChange(opt); setIsOpen(false); setSearch(''); };
-  const filtered = options.filter(o => o.includes(search));
-
-  return (
-    <>
-      <button ref={triggerRef} type="button" onClick={open}
-        className={`w-full flex items-center justify-between px-4 py-2 bg-white focus:outline-none transition-colors ${noBorder ? '' : 'border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#1B3A6B]/50 hover:border-gray-400'}`}>
-        <span className={`text-sm flex-1 text-right ${!value ? 'text-gray-400' : 'text-gray-800'}`}>{value || placeholder}</span>
-        <ChevronDown className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-      </button>
-      {isOpen && dropPos && (
-        <div ref={dropRef} className="fixed bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden" dir="rtl"
-          style={{ top: dropPos.top, left: dropPos.left, width: dropPos.width, zIndex: 99999 }}>
-          <div className="p-2 border-b border-gray-100">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-xl">
-              <Search className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-              <input ref={inputRef} type="text" value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="חפש שם..." dir="rtl"
-                className="flex-1 text-sm bg-transparent outline-none text-right placeholder-gray-400" />
-            </div>
-          </div>
-          <div className="overflow-y-auto" style={{ maxHeight: 200 }}>
-            {filtered.length === 0
-              ? <p className="text-center text-xs text-gray-400 py-4">לא נמצאו תוצאות</p>
-              : filtered.map(opt => (
-                <button key={opt} type="button" onClick={() => select(opt)}
-                  className={`w-full text-right px-4 py-2.5 text-sm transition-colors hover:bg-gray-50 ${value === opt ? 'text-[#1B3A6B] font-medium bg-[#EEF4FF]' : 'text-gray-700'}`}>
-                  {opt}
-                </button>
-              ))
-            }
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-function SearchableMultiSelect({ selected, onChange, placeholder = 'בחר...', options = ENV_PEOPLE_OPTIONS, noBorder = false }: {
-  selected: string[]; onChange: (v: string[]) => void; placeholder?: string; options?: string[]; noBorder?: boolean;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const [dropPos, setDropPos] = useState<{ top: number; left: number; width: number } | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const dropRef = useRef<HTMLDivElement>(null);
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    setTimeout(() => inputRef.current?.focus(), 50);
-    const h = (e: MouseEvent) => {
-      if (triggerRef.current && !triggerRef.current.contains(e.target as Node) &&
-          dropRef.current && !dropRef.current.contains(e.target as Node)) {
-        setIsOpen(false); setSearch('');
-      }
-    };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [isOpen]);
-
-  const open = () => {
-    if (triggerRef.current) {
-      const r = triggerRef.current.getBoundingClientRect();
-      const dropH = Math.min(options.length * 40 + 52, 260);
-      const spaceBelow = window.innerHeight - r.bottom;
-      const top = spaceBelow < dropH + 8 ? r.top - dropH - 4 : r.bottom + 4;
-      setDropPos({ top, left: r.left, width: Math.max(r.width, 220) });
-    }
-    setIsOpen(p => !p);
-  };
-
-  const toggle = (opt: string) => onChange(selected.includes(opt) ? selected.filter(s => s !== opt) : [...selected, opt]);
-  const filtered = options.filter(o => o.includes(search));
-
-  return (
-    <>
-      <button ref={triggerRef} type="button" onClick={open}
-        className={`w-full flex items-center justify-between gap-2 px-4 py-2 bg-white focus:outline-none transition-colors min-h-[38px] ${noBorder ? '' : 'border border-gray-300 rounded-xl focus:ring-2 focus:ring-[#1B3A6B]/50 hover:border-gray-400'}`}>
-        <div className="flex-1 flex flex-wrap gap-1 justify-start">
-          {selected.length === 0
-            ? <span className="text-sm text-gray-400">{placeholder}</span>
-            : selected.map(s => (
-              <span key={s} className="inline-flex items-center gap-1 bg-[#EEF4FF] text-[#1B3A6B] text-xs font-medium px-2 py-0.5 rounded-lg">
-                <button type="button" onClick={e => { e.stopPropagation(); toggle(s); }} className="hover:text-[#1B3A6B]">
-                  <X className="w-3 h-3" />
-                </button>
-                {s}
-              </span>
-            ))
-          }
-        </div>
-        <ChevronDown className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-      </button>
-      {isOpen && dropPos && (
-        <div ref={dropRef} className="fixed bg-white rounded-2xl shadow-xl border border-gray-100 overflow-hidden" dir="rtl"
-          style={{ top: dropPos.top, left: dropPos.left, width: dropPos.width, zIndex: 99999 }}>
-          <div className="p-2 border-b border-gray-100">
-            <div className="flex items-center gap-2 px-3 py-1.5 bg-gray-50 rounded-xl">
-              <Search className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
-              <input ref={inputRef} type="text" value={search} onChange={e => setSearch(e.target.value)}
-                placeholder="חפש שם..." dir="rtl"
-                className="flex-1 text-sm bg-transparent outline-none text-right placeholder-gray-400" />
-            </div>
-          </div>
-          <div className="overflow-y-auto" style={{ maxHeight: 200 }}>
-            {filtered.length === 0
-              ? <p className="text-center text-xs text-gray-400 py-4">לא נמצאו תוצאות</p>
-              : filtered.map(opt => (
-                <button key={opt} type="button" onClick={() => toggle(opt)}
-                  className={`w-full text-right px-4 py-2.5 text-sm transition-colors hover:bg-gray-50 flex items-center justify-between ${selected.includes(opt) ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}`}>
-                  <span>{opt}</span>
-                  <span>{selected.includes(opt) ? <Check className="w-3.5 h-3.5 text-[#1B3A6B]" /> : null}</span>
-                </button>
-              ))
-            }
-          </div>
-        </div>
-      )}
-    </>
-  );
-}
-
-function MultiSelectDropdown({ options, selected, onChange, placeholder }: {
-  options: string[]; selected: string[]; onChange: (v: string[]) => void; placeholder?: string;
-}) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [dropPos, setDropPos] = useState<{ top: number; left: number; width: number } | null>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const dropRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!isOpen) return;
-    const h = (e: MouseEvent) => {
-      if (triggerRef.current && !triggerRef.current.contains(e.target as Node) &&
-          dropRef.current && !dropRef.current.contains(e.target as Node)) setIsOpen(false);
-    };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
-  }, [isOpen]);
-
-  const open = () => {
-    if (triggerRef.current) {
-      const r = triggerRef.current.getBoundingClientRect();
-      const dropH = Math.min(options.length * 44 + 12, 240);
-      const spaceBelow = window.innerHeight - r.bottom;
-      const top = spaceBelow < dropH + 8 ? r.top - dropH - 4 : r.bottom + 4;
-      setDropPos({ top, left: r.left, width: r.width });
-    }
-    setIsOpen(p => !p);
-  };
-
-  const toggle = (opt: string) => onChange(selected.includes(opt) ? selected.filter(s => s !== opt) : [...selected, opt]);
-  const display = selected.length === 0 ? (placeholder ?? 'בחר...') : selected.length === 1 ? selected[0] : `${selected.length} נבחרו`;
-
-  return (
-    <>
-      <button ref={triggerRef} type="button" onClick={open}
-        className="w-full flex items-center justify-between px-4 py-2 border border-gray-300 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 transition-colors hover:border-gray-400">
-        <ChevronDown className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-        <span className={`text-sm flex-1 text-right ${selected.length === 0 ? 'text-gray-400' : 'text-gray-800'}`}>{display}</span>
-      </button>
-      {isOpen && dropPos && (
-        <div ref={dropRef} className="fixed bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 overflow-y-auto" dir="rtl"
-          style={{ top: dropPos.top, left: dropPos.left, width: dropPos.width, maxHeight: 240, zIndex: 99999 }}>
-          {options.map(opt => (
-            <button key={opt} type="button" onClick={() => toggle(opt)}
-              className="w-full text-right px-4 py-2.5 text-sm transition-colors hover:bg-gray-50 flex items-center gap-2">
-              <div className={`w-4 h-4 rounded flex-shrink-0 border-2 flex items-center justify-center ${selected.includes(opt) ? 'bg-[#1B3A6B] border-[#1B3A6B]' : 'border-gray-300'}`}>
-                {selected.includes(opt) && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
-              </div>
-              <span className={`flex-1 text-right ${selected.includes(opt) ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}`}>{opt}</span>
-            </button>
-          ))}
-        </div>
-      )}
-    </>
-  );
-}
+};
 
 /* ── Dynamic field binding ── */
 type DynamicField = {
@@ -473,7 +252,7 @@ const parseChipsFromHtml = (html: string): DynamicField[] => {
   }));
 };
 
-function ContentEditor({
+const ContentEditor = ({
   value, onChange, onChipRemoved, placeholder = '', rows = 2,
 }: {
   value: string;
@@ -481,7 +260,7 @@ function ContentEditor({
   onChipRemoved?: (chipId: string) => void;
   placeholder?: string;
   rows?: number;
-}) {
+}) => {
   const divRef  = useRef<HTMLDivElement>(null);
   const lastHtml = useRef(value);
   const lastIds  = useRef(new Set(extractChipIds(value)));
@@ -587,7 +366,7 @@ function ContentEditor({
       style={{ minHeight: `${rows * 1.75}rem`, lineHeight: '1.75' }}
     />
   );
-}
+};
 
 // Compact chip used inside single-line fields (e.g. template name)
 const makeInlineChipHtml = (df: DynamicField): string =>
@@ -595,7 +374,7 @@ const makeInlineChipHtml = (df: DynamicField): string =>
 
 // Single-line input that mixes free text with source-system chips dropped at the caret.
 // While dragging over it, a ghost chip is inserted live into the text at the pointer and pushes the words aside.
-function InlineChipInput({ value, onChange, placeholder = '', fields, invalid = false, onDropDone, dragField = null }: {
+const InlineChipInput = ({ value, onChange, placeholder = '', fields, invalid = false, onDropDone, dragField = null }: {
   value: string;
   onChange: (v: string) => void;
   placeholder?: string;
@@ -603,7 +382,7 @@ function InlineChipInput({ value, onChange, placeholder = '', fields, invalid = 
   invalid?: boolean;
   onDropDone?: () => void;
   dragField?: DynamicField | null;   // field currently being dragged from the panel (for the live preview)
-}) {
+}) => {
   const ref = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
   const ghost = useRef<HTMLSpanElement | null>(null);
@@ -718,7 +497,7 @@ function InlineChipInput({ value, onChange, placeholder = '', fields, invalid = 
       style={{ height: 38, lineHeight: '20px', scrollbarWidth: 'none' }}
     />
   );
-}
+};
 
 const DYNAMIC_SYSTEMS = [
   { id: 'sys1', name: 'UniTree', operations: [
@@ -741,9 +520,9 @@ const FIELD_CHILDREN: Record<string, string[]> = {
   'מפקד היחידה': ['דרגה', 'שם פרטי', 'שם משפחה'],
 };
 
-function SidebarFieldPicker({
+const SidebarFieldPicker = ({
   existingFields, onAdd,
-}: { existingFields: DynamicField[]; onAdd: (v: DynamicField[]) => void }) {
+}: { existingFields: DynamicField[]; onAdd: (v: DynamicField[]) => void }) => {
   const [selSys,  setSelSys]  = useState<typeof DYNAMIC_SYSTEMS[0] | null>(null);
   const [selOp,   setSelOp]   = useState<typeof DYNAMIC_SYSTEMS[0]['operations'][0] | null>(null);
   const [checked, setChecked] = useState<Set<string>>(new Set());
@@ -825,11 +604,11 @@ function SidebarFieldPicker({
       )}
     </div>
   );
-}
+};
 
-function DynamicFieldPicker({
+const DynamicFieldPicker = ({
   existingFields, onAdd, onRemove, onClose,
-}: { existingFields: DynamicField[]; onAdd: (v: DynamicField[]) => void; onRemove?: (id: string) => void; onClose?: () => void }) {
+}: { existingFields: DynamicField[]; onAdd: (v: DynamicField[]) => void; onRemove?: (id: string) => void; onClose?: () => void }) => {
   const [selSys,       setSelSys]       = useState<typeof DYNAMIC_SYSTEMS[0] | null>(null);
   const [selOp,        setSelOp]        = useState<typeof DYNAMIC_SYSTEMS[0]['operations'][0] | null>(null);
   const [selInsts,     setSelInsts]     = useState<string[]>([]);
@@ -1152,7 +931,7 @@ function DynamicFieldPicker({
     )}
     </>
   );
-}
+};
 
 type PermSource = 'user' | 'group' | 'list';
 type PermPerson = { name: string; idNumber: string; environment: string };
@@ -1188,7 +967,7 @@ const PERM_CHANGE = {
   removed: { label: 'יוסר', bg: '#FBECEC', fg: '#A23B3B', bar: '#E2A3A3' },
 } as const;
 
-function PermSourceBadge({ source, dim }: { source: PermSource; dim?: boolean }) {
+const PermSourceBadge = ({ source, dim }: { source: PermSource; dim?: boolean }) => {
   const { label, Icon, bg, fg } = PERM_SOURCE_META[source];
   return (
     <span className={`group/src relative flex-shrink-0 ${dim ? 'opacity-50' : ''}`} aria-label={`מקור: ${label}`}>
@@ -1201,14 +980,14 @@ function PermSourceBadge({ source, dim }: { source: PermSource; dim?: boolean })
       </span>
     </span>
   );
-}
+};
 
 /** Small menu that opens from a section's permissions icon: pick the role first. */
-function PermRoleMenu({ pos, approversCount, editorsCount, showApprovers, onPick, onClose }: {
+const PermRoleMenu = ({ pos, approversCount, editorsCount, showApprovers, onPick, onClose }: {
   pos: { top: number; left: number };
   approversCount: number; editorsCount: number; showApprovers: boolean;
   onPick: (role: PermRole) => void; onClose: () => void;
-}) {
+}) => {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const h = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) onClose(); };
@@ -1243,14 +1022,14 @@ function PermRoleMenu({ pos, approversCount, editorsCount, showApprovers, onPick
       })}
     </div>
   );
-}
+};
 
 /** Dialog locked to a single role (approvers OR editors). Edits a draft; nothing is saved until "שמירת …". */
-function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose }: {
+const RolePermissionsDialog = ({ role, title, subtitle, initial, onSave, onClose }: {
   role: PermRole; title: string; subtitle?: string;
   initial: PermTag[];
   onSave: (v: PermTag[]) => void; onClose: () => void;
-}) {
+}) => {
   const R = PERM_ROLE_META[role];
   // draft = everything shown in the list; items from `initial` are only marked for removal (removed),
   // so the user sees what will be removed until saving. Items added in this session are removed outright.
@@ -1634,9 +1413,10 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
       </div>
     </div>
   );
-}
+};
 
-export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env' }: { hasPermissions?: boolean; noPermScenario?: NoPermScenario } = {}) {
+/** Screen 1: the regular personal area, for a user with permissions — templates, signatures and distribution lists. */
+export const WithPermissionsScreen = () => {
   const [activeCard, setActiveCard] = useState<'templates' | 'signatures' | 'lists'>('templates');
   const [activeSubTab, setActiveSubTab] = useState<'my-templates' | 'deleted'>('my-templates');
   const [deletedTemplates, setDeletedTemplates] = useState([{ id: 'del-1', name: 'תבנית ישנה שנמחקה' }]);
@@ -1690,20 +1470,6 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
   const [tHasEmphasis, setTHasEmphasis] = useState(false);
   const [tEmphasis, setTEmphasis] = useState('');
   const [showApprovalTooltip, setShowApprovalTooltip] = useState(false);
-  const [showSpellCheckModal, setShowSpellCheckModal] = useState(false);
-  const [showEnvRequestModal, setShowEnvRequestModal] = useState(false);
-  const [envForm, setEnvForm] = useState({
-    bodyType: '',
-    name: '',
-    logoPreview: '' as string,
-    creators: [] as string[],
-    approvers: { 'סא״ל': [], 'אל״ם': [], 'תא״ל': [], 'אלוף': [], 'רא״ל': [] } as Record<string, string[]>,
-    distributors: [] as string[],
-    redPhone: '',
-    mobilePhone: '',
-    templates: [] as string[],
-    departments: [] as string[],
-  });
   const [showNewSignature, setShowNewSignature] = useState(false);
   const [signatureType, setSignatureType] = useState<'approver' | 'distribution' | 'personal' | null>(null);
   const [signatureEditMode, setSignatureEditMode] = useState(false);
@@ -2010,695 +1776,367 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
   );
 
   return (
-    <div className="flex-1 overflow-auto px-8 py-6" dir="rtl">
-      <div className="max-w-7xl mx-auto">
-        <div className="flex gap-6">
-          {/* User Profile */}
-          <div className="w-80 flex-shrink-0 space-y-4 relative">
-            <div className="absolute left-0 top-4 bottom-4 w-px bg-[#E5E5E5]"></div>
-            <div className="px-6">
-              <div className="flex justify-center mb-4">
-                <div className="w-24 h-24 rounded-full bg-[#1B3A6B] flex items-center justify-center">
-                  <User className="w-12 h-12 text-white" />
-                </div>
-              </div>
-              <div className="text-center mb-6">
-                <h3 className="font-bold text-lg text-gray-900 mb-2">שם המשתמש</h3>
-                <p className="text-sm text-gray-600 mb-1">ת.ז: 123456789</p>
-                <p className="text-sm text-gray-600">ארגון א'</p>
-              </div>
+    <>
+      <div className="grid grid-cols-3 gap-4 mb-6">
+        {[
+          { key: 'templates', Icon: FileText, label: 'תבניות' },
+          { key: 'signatures', Icon: PenLine, label: 'חתימות' },
+          { key: 'lists', Icon: UserCog, label: 'רשימות תפוצה' },
+        ].map(({ key, Icon, label }) => (
+          <button
+            key={key}
+            onClick={() => setActiveCard(key as 'templates' | 'signatures' | 'lists')}
+            className={`rounded-2xl p-4 transition-all cursor-pointer h-24 flex flex-col items-center justify-center gap-2 border ${
+              activeCard === key ? 'bg-white shadow-lg border-[#E0E0E0]' : 'bg-transparent border-[#E0E0E0]'
+            }`}
+          >
+            <Icon className="w-8 h-8 text-gray-600" strokeWidth={1.5} />
+            <span className="text-sm font-medium text-gray-700">{label}</span>
+          </button>
+        ))}
+      </div>
 
-              <div className="border-t border-gray-200 pt-4">
-                <h4 className="text-xs font-medium text-gray-500 mb-3 text-right">הרשאות</h4>
-                {!hasPermissions ? (
-                  <div className="flex items-center gap-2 text-right">
-                    <Lock className="w-4 h-4 text-gray-400 flex-shrink-0" />
-                    <span className="text-sm text-gray-400">אין הרשאות משויכות</span>
-                  </div>
-                ) : (
-                <div className="max-h-24 overflow-y-auto space-y-2 pr-1">
-                  {[
-                    { Icon: Eye, label: 'נצפה פקודה' },
-                    { Icon: Send, label: 'מפיץ פקודות' },
-                    { Icon: CheckCircle, label: 'מאשר פקודות' },
-                    { Icon: Share2, label: 'משתף פקודות' },
-                    { Icon: Search, label: 'מתחקר' },
-                  ].map(({ Icon, label }) => (
-                    <div key={label} className="flex items-center gap-2 text-right">
-                      <Icon className="w-4 h-4 text-[#1B3A6B] flex-shrink-0" />
-                      <span className="text-sm text-gray-700">{label}</span>
-                    </div>
+      <div className="flex-1">
+      {/* Templates */}
+      {activeCard === 'templates' && (
+        <div>
+          <div className="flex items-center gap-4 mb-4">
+            <button
+              onClick={() => setShowNewTemplate(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-[#1B3A6B] text-white rounded-xl text-sm hover:bg-[#152e54] transition-colors flex-shrink-0"
+            >
+              <span>+</span><span>תבנית חדשה</span>
+            </button>
+            <div className="relative flex-1">
+              <input type="text" placeholder="חיפוש..." className="w-full pr-10 pl-10 py-2 bg-white/70 backdrop-blur-md rounded-xl text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 text-right" />
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <button
+                type="button"
+                onClick={() => setTemplateFilterOpen(p => !p)}
+                className={`absolute left-3 top-1/2 -translate-y-1/2 p-0.5 rounded transition-colors ${templateDeptFilter ? 'text-[#1B3A6B]' : 'text-gray-400 hover:text-gray-600'}`}
+              >
+                <Filter className="w-4 h-4" />
+              </button>
+              {templateFilterOpen && (
+                <div className="absolute top-full mt-1 left-0 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-[99999]" style={{ minWidth: 200 }}>
+                  <p className="px-4 py-1.5 text-xs font-medium text-gray-400">סינון לפי אגף</p>
+                  {['מחלקת משאבי אנוש', 'מחלקת כספים', 'מחלקת טכנולוגיה', 'מחלקת תפעול', 'מחלקת שיווק'].map(dept => (
+                    <button
+                      key={dept}
+                      type="button"
+                      onClick={() => { setTemplateDeptFilter(templateDeptFilter === dept ? '' : dept); setTemplateFilterOpen(false); }}
+                      className={`w-full flex items-center justify-between px-4 py-2 text-sm text-right transition-colors hover:bg-gray-50 ${templateDeptFilter === dept ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}`}
+                    >
+                      <span className="text-right flex-1">{dept}</span>
+                      {templateDeptFilter === dept && <Check className="w-3.5 h-3.5 text-[#1B3A6B] flex-shrink-0 mr-2" />}
+                    </button>
                   ))}
+                  {templateDeptFilter && (
+                    <button
+                      type="button"
+                      onClick={() => { setTemplateDeptFilter(''); setTemplateFilterOpen(false); }}
+                      className="w-full px-4 py-2 text-xs text-red-500 text-right hover:bg-red-50 transition-colors border-t border-gray-100 mt-1"
+                    >
+                      נקה סינון
+                    </button>
+                  )}
                 </div>
-                )}
-              </div>
-
-              <div className="border-t border-gray-200 pt-4 mt-4">
-                <h4 className="text-xs font-medium text-gray-500 mb-3 text-right">אגפים</h4>
-                <div className="relative">
-                  <div className="max-h-32 overflow-y-auto space-y-2 pr-1">
-                    {['מחלקת משאבי אנוש', 'מחלקת כספים', 'מחלקת טכנולוגיה', 'מחלקת תפעול', 'מחלקת שיווק', 'מחלקת מכירות'].map(dept => (
-                      <div key={dept} className="flex items-center gap-2 text-right">
-                        <Folder className="w-4 h-4 text-[#1B3A6B] flex-shrink-0" />
-                        <span className="text-sm text-gray-700">{dept}</span>
-                      </div>
-                    ))}
-                  </div>
-                  <div className="absolute bottom-0 left-0 right-0 h-4 bg-gradient-to-t from-white/20 to-transparent pointer-events-none"></div>
-                </div>
-              </div>
-
-              {/* Request environment card */}
-              <div className="border-t border-gray-200 pt-4 mt-4 flex items-center gap-3">
-                <div className="w-8 h-8 rounded-xl bg-gray-50 flex items-center justify-center flex-shrink-0">
-                  <Network className="w-4 h-4 text-[#1B3A6B]" />
-                </div>
-                <div className="flex-1 text-right min-w-0">
-                  <p className="text-xs font-semibold text-gray-900">רוצה סביבה משלך?</p>
-                  <p className="text-[11px] text-gray-400 mt-0.5">ליצור ולערוך פקודות באופן עצמאי</p>
-                </div>
-                <button onClick={() => setShowEnvRequestModal(true)} className="flex-shrink-0 px-3 py-1.5 rounded-lg text-xs font-medium transition-all whitespace-nowrap" style={{ background: '#1B3A6B', color: '#fff' }}>
-                  שלח בקשה
-                </button>
-              </div>
+              )}
             </div>
           </div>
-
-          {/* Main section */}
-          <div className="flex-1 flex flex-col">
-            {!hasPermissions ? (
-              <NoPermissionsState scenario={noPermScenario} onRequestEnvironment={() => setShowEnvRequestModal(true)} />
-            ) : (
-            <>
-            <div className="grid grid-cols-3 gap-4 mb-6">
-              {[
-                { key: 'templates', Icon: FileText, label: 'תבניות' },
-                { key: 'signatures', Icon: PenLine, label: 'חתימות' },
-                { key: 'lists', Icon: UserCog, label: 'רשימות תפוצה' },
-              ].map(({ key, Icon, label }) => (
+          {/* Active department filter chip */}
+          {templateDeptFilter && (
+            <div className="flex items-center gap-2 mb-3" dir="rtl">
+              <span className="flex items-center gap-1.5 px-3 py-1 bg-[#EFF6FF] text-[#1B3A6B] text-xs font-medium rounded-full border border-[#BFDBFE]">
+                {templateDeptFilter}
                 <button
-                  key={key}
-                  onClick={() => setActiveCard(key as 'templates' | 'signatures' | 'lists')}
-                  className={`rounded-2xl p-4 transition-all cursor-pointer h-24 flex flex-col items-center justify-center gap-2 border ${
-                    activeCard === key ? 'bg-white shadow-lg border-[#E0E0E0]' : 'bg-transparent border-[#E0E0E0]'
-                  }`}
+                  type="button"
+                  onClick={() => setTemplateDeptFilter('')}
+                  className="hover:text-blue-900 transition-colors ml-0.5"
                 >
-                  <Icon className="w-8 h-8 text-gray-600" strokeWidth={1.5} />
-                  <span className="text-sm font-medium text-gray-700">{label}</span>
+                  <X className="w-3 h-3" />
                 </button>
-              ))}
+              </span>
             </div>
-
-            <div className="flex-1">
-            {/* Templates */}
-            {activeCard === 'templates' && (
-              <div>
-                <div className="flex items-center gap-4 mb-4">
-                  <button
-                    onClick={() => setShowNewTemplate(true)}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#1B3A6B] text-white rounded-xl text-sm hover:bg-[#152e54] transition-colors flex-shrink-0"
-                  >
-                    <span>+</span><span>תבנית חדשה</span>
-                  </button>
-                  <div className="relative flex-1">
-                    <input type="text" placeholder="חיפוש..." className="w-full pr-10 pl-10 py-2 bg-white/70 backdrop-blur-md rounded-xl text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 text-right" />
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                    <button
-                      type="button"
-                      onClick={() => setTemplateFilterOpen(p => !p)}
-                      className={`absolute left-3 top-1/2 -translate-y-1/2 p-0.5 rounded transition-colors ${templateDeptFilter ? 'text-[#1B3A6B]' : 'text-gray-400 hover:text-gray-600'}`}
-                    >
-                      <Filter className="w-4 h-4" />
-                    </button>
-                    {templateFilterOpen && (
-                      <div className="absolute top-full mt-1 left-0 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-[99999]" style={{ minWidth: 200 }}>
-                        <p className="px-4 py-1.5 text-xs font-medium text-gray-400">סינון לפי אגף</p>
-                        {['מחלקת משאבי אנוש', 'מחלקת כספים', 'מחלקת טכנולוגיה', 'מחלקת תפעול', 'מחלקת שיווק'].map(dept => (
-                          <button
-                            key={dept}
-                            type="button"
-                            onClick={() => { setTemplateDeptFilter(templateDeptFilter === dept ? '' : dept); setTemplateFilterOpen(false); }}
-                            className={`w-full flex items-center justify-between px-4 py-2 text-sm text-right transition-colors hover:bg-gray-50 ${templateDeptFilter === dept ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}`}
-                          >
-                            <span className="text-right flex-1">{dept}</span>
-                            {templateDeptFilter === dept && <Check className="w-3.5 h-3.5 text-[#1B3A6B] flex-shrink-0 mr-2" />}
-                          </button>
-                        ))}
-                        {templateDeptFilter && (
-                          <button
-                            type="button"
-                            onClick={() => { setTemplateDeptFilter(''); setTemplateFilterOpen(false); }}
-                            className="w-full px-4 py-2 text-xs text-red-500 text-right hover:bg-red-50 transition-colors border-t border-gray-100 mt-1"
-                          >
-                            נקה סינון
-                          </button>
-                        )}
+          )}
+          <div className="flex gap-4 mb-4">
+            {[{ key: 'my-templates', label: 'התבניות שלי' }, { key: 'deleted', label: 'תבניות שנמחקו' }].map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setActiveSubTab(key as 'my-templates' | 'deleted')}
+                className={`text-sm transition-colors pb-2 ${activeSubTab === key ? 'text-gray-900 font-medium border-b-2 border-[#1B3A6B]' : 'text-gray-500'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
+            {activeSubTab === 'my-templates' && (
+              <div className="max-h-96 overflow-y-auto space-y-0">
+                {templates.map((t, i) => (
+                  <div key={t.id}>
+                    <div onClick={() => { setTemplateName(t.name); setTemplateEditMode(true); setShowNewTemplate(true); }} className="py-4 hover:bg-gray-50/50 px-4 transition-colors cursor-pointer flex items-center justify-between">
+                      <div className="flex items-center gap-3 flex-1">
+                        <button onClick={(e) => { e.stopPropagation(); togglePin(t.id); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
+                          <Pin className={`w-4 h-4 ${pinnedTemplates.has(t.id) ? 'text-[#1B3A6B] fill-[#1B3A6B]' : 'text-gray-400'}`} />
+                        </button>
+                        <span className="text-sm text-gray-900">{t.name}</span>
                       </div>
-                    )}
-                  </div>
-                </div>
-                {/* Active department filter chip */}
-                {templateDeptFilter && (
-                  <div className="flex items-center gap-2 mb-3" dir="rtl">
-                    <span className="flex items-center gap-1.5 px-3 py-1 bg-[#EFF6FF] text-[#1B3A6B] text-xs font-medium rounded-full border border-[#BFDBFE]">
-                      {templateDeptFilter}
-                      <button
-                        type="button"
-                        onClick={() => setTemplateDeptFilter('')}
-                        className="hover:text-blue-900 transition-colors ml-0.5"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  </div>
-                )}
-                <div className="flex gap-4 mb-4">
-                  {[{ key: 'my-templates', label: 'התבניות שלי' }, { key: 'deleted', label: 'תבניות שנמחקו' }].map(({ key, label }) => (
-                    <button
-                      key={key}
-                      onClick={() => setActiveSubTab(key as 'my-templates' | 'deleted')}
-                      className={`text-sm transition-colors pb-2 ${activeSubTab === key ? 'text-gray-900 font-medium border-b-2 border-[#1B3A6B]' : 'text-gray-500'}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
-                  {activeSubTab === 'my-templates' && (
-                    <div className="max-h-96 overflow-y-auto space-y-0">
-                      {templates.map((t, i) => (
-                        <div key={t.id}>
-                          <div onClick={() => { setTemplateName(t.name); setTemplateEditMode(true); setShowNewTemplate(true); }} className="py-4 hover:bg-gray-50/50 px-4 transition-colors cursor-pointer flex items-center justify-between">
-                            <div className="flex items-center gap-3 flex-1">
-                              <button onClick={(e) => { e.stopPropagation(); togglePin(t.id); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
-                                <Pin className={`w-4 h-4 ${pinnedTemplates.has(t.id) ? 'text-[#1B3A6B] fill-[#1B3A6B]' : 'text-gray-400'}`} />
-                              </button>
-                              <span className="text-sm text-gray-900">{t.name}</span>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <button onClick={(e) => { e.stopPropagation(); setTemplateName(t.name); setTemplateOriginalName(t.name); setTemplateDuplicateMode(true); setShowNewTemplate(true); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
-                                <Copy className="w-4 h-4 text-gray-400" />
-                              </button>
-                              <button onClick={(e) => { e.stopPropagation(); confirmDelete(() => {}); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
-                                <Trash2 className="w-4 h-4 text-gray-400" />
-                              </button>
-                            </div>
-                          </div>
-                          {i < templates.length - 1 && <div className="border-t border-gray-200/50"></div>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {activeSubTab === 'deleted' && (
-                    <div>
-                      {deletedTemplates.length === 0 ? (
-                        <div className="py-10 text-center text-sm text-gray-400">אין תבניות שנמחקו</div>
-                      ) : deletedTemplates.map((t, i) => (
-                        <div key={t.id}>
-                          <div className="px-4 py-3.5 flex items-center justify-between gap-3">
-                            <span className="text-sm text-gray-900 flex-1">{t.name}</span>
-                            <div className="flex items-center gap-1">
-                              <button
-                                onClick={e => { e.stopPropagation(); setTemplateName(t.name); setTemplateOriginalName(t.name); setTemplateDuplicateMode(true); setShowNewTemplate(true); }}
-                                title="שכפול תבנית"
-                                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors">
-                                <Copy className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={e => { e.stopPropagation(); confirmRestore(() => setDeletedTemplates(p => p.filter(x => x.id !== t.id))); }}
-                                title="שחזור תבנית"
-                                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-[#1B3A6B] transition-colors">
-                                <RotateCcw className="w-4 h-4" />
-                              </button>
-                              <button
-                                onClick={e => { e.stopPropagation(); confirmDelete(() => setDeletedTemplates(p => p.filter(x => x.id !== t.id))); }}
-                                title="מחיקה לצמיתות"
-                                className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-red-500 transition-colors">
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          </div>
-                          {i < deletedTemplates.length - 1 && <div className="border-t border-gray-100 mx-4" />}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Signatures */}
-            {activeCard === 'signatures' && (
-              <div>
-                <div className="flex items-center gap-4 mb-4">
-                  <button
-                    onClick={() => setShowNewSignature(true)}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#1B3A6B] text-white rounded-xl text-sm hover:bg-[#152e54] transition-colors flex-shrink-0"
-                  >
-                    <span>+</span><span>חתימה חדשה</span>
-                  </button>
-                  <div className="relative flex-1">
-                    <input type="text" placeholder="חיפוש..." className="w-full pr-10 pl-10 py-2 bg-white/70 backdrop-blur-md rounded-xl text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 text-right" />
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                    <button
-                      type="button"
-                      onClick={() => setSigAgafFilterOpen(p => !p)}
-                      className={`absolute left-3 top-1/2 -translate-y-1/2 p-0.5 rounded transition-colors ${sigAgafFilter ? 'text-[#1B3A6B]' : 'text-gray-400 hover:text-gray-600'}`}
-                    >
-                      <Filter className="w-4 h-4" />
-                    </button>
-                    {sigAgafFilterOpen && (
-                      <div className="absolute top-full mt-1 left-0 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-[99999]" style={{ minWidth: 200 }}>
-                        <p className="px-4 py-1.5 text-xs font-medium text-gray-400">סינון לפי אגף</p>
-                        {['אגף מבצעים', 'אגף לוגיסטיקה', 'אגף כוח אדם', 'אגף טכנולוגיה', 'אגף תכנון'].map(agaf => (
-                          <button
-                            key={agaf}
-                            onClick={() => { setSigAgafFilter(sigAgafFilter === agaf ? '' : agaf); setSigAgafFilterOpen(false); }}
-                            className={`w-full flex items-center justify-between px-4 py-2 text-sm text-right transition-colors hover:bg-gray-50 ${sigAgafFilter === agaf ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}`}
-                          >
-                            {agaf}
-                            {sigAgafFilter === agaf && <Check className="w-3.5 h-3.5 text-[#1B3A6B] flex-shrink-0 mr-2" />}
-                          </button>
-                        ))}
-                        {sigAgafFilter && (
-                          <button onClick={() => setSigAgafFilter('')} className="w-full px-4 py-2 text-xs text-red-400 hover:text-red-600 text-right border-t border-gray-100 mt-1 pt-2">
-                            נקה סינון
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                {sigAgafFilter && (
-                  <div className="flex items-center gap-2 mb-3">
-                    <span className="text-xs text-gray-500">מסונן לפי:</span>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#EEF4FF] text-[#1B3A6B] rounded-lg text-xs font-medium">
-                      {sigAgafFilter}
-                      <button onClick={() => setSigAgafFilter('')} className="hover:text-red-500 transition-colors mr-1">×</button>
-                    </span>
-                  </div>
-                )}
-                <div className="flex gap-4 mb-4">
-                  {([{ key: 'distribution', label: 'חתימה להפצה', soon: false }, { key: 'personal', label: 'חתימה אישית במסמך', soon: false }, { key: 'approver', label: 'חתימת מאשר', soon: true }] as const).map(({ key, label, soon }) => (
-                    <div key={key} className="relative group">
-                      <button
-                        onClick={() => !soon && setActiveSignatureTab(key)}
-                        className={`text-sm transition-colors pb-2 ${soon ? 'text-gray-400 cursor-default' : activeSignatureTab === key ? 'text-gray-900 font-medium border-b-2 border-[#1B3A6B]' : 'text-gray-500'}`}
-                      >
-                        {label}
-                      </button>
-                      {soon && (
-                        <div className="absolute bottom-full mb-2 right-1/2 translate-x-1/2 bg-gray-800 text-white text-xs rounded-lg px-2.5 py-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-[99999]">
-                          Coming Soon
-                          <div className="absolute top-full right-1/2 translate-x-1/2 border-4 border-transparent border-t-gray-800"></div>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-                <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
-                  <div className="max-h-96 overflow-y-auto space-y-0">
-                    {signatureData[activeSignatureTab].map((sig, i) => (
-                      <div key={sig.id}>
-                        <div onClick={() => { setSignatureType(activeSignatureTab); setSignatureEditMode(true); setShowNewSignature(true); }} className="py-4 hover:bg-gray-50/50 px-4 transition-colors cursor-pointer flex items-center justify-between">
-                          <span className="text-sm text-gray-900">{sig.name}</span>
-                          <div className="flex items-center gap-2 relative">
-                            <button onClick={(e) => { e.stopPropagation(); setSignatureType(activeSignatureTab); setSignatureDuplicateMode(true); setShowNewSignature(true); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
-                              <Copy className="w-4 h-4 text-gray-400" />
-                            </button>
-                            <button onClick={(e) => { e.stopPropagation(); confirmDelete(() => {}); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
-                              <Trash2 className="w-4 h-4 text-gray-400" />
-                            </button>
-                          </div>
-                        </div>
-                        {i < signatureData[activeSignatureTab].length - 1 && <div className="border-t border-gray-200/50"></div>}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Distribution Lists */}
-            {activeCard === 'lists' && (
-              <div>
-                <div className="flex items-center gap-4 mb-4">
-                  <button
-                    onClick={() => setShowNewList(true)}
-                    className="flex items-center gap-2 px-4 py-2 bg-[#1B3A6B] text-white rounded-xl text-sm hover:bg-[#152e54] transition-colors flex-shrink-0"
-                  >
-                    <span>+</span><span>רשימה חדשה</span>
-                  </button>
-                  <div className="relative flex-1">
-                    <input type="text" placeholder="חיפוש..." className="w-full pr-10 pl-10 py-2 bg-white/70 backdrop-blur-md rounded-xl text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 text-right" />
-                    <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
-                    <button
-                      type="button"
-                      onClick={() => setListDeptFilterOpen(p => !p)}
-                      className={`absolute left-3 top-1/2 -translate-y-1/2 p-0.5 rounded transition-colors ${listDeptFilter ? 'text-[#1B3A6B]' : 'text-gray-400 hover:text-gray-600'}`}
-                    >
-                      <Filter className="w-4 h-4" />
-                    </button>
-                    {listDeptFilterOpen && (
-                      <div className="absolute top-full mt-1 left-0 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-[99999]" style={{ minWidth: 200 }}>
-                        <p className="px-4 py-1.5 text-xs font-medium text-gray-400">סינון לפי אגף</p>
-                        {['מחלקת משאבי אנוש', 'מחלקת כספים', 'מחלקת טכנולוגיה', 'מחלקת תפעול', 'מחלקת שיווק'].map(dept => (
-                          <button
-                            key={dept}
-                            type="button"
-                            onClick={() => { setListDeptFilter(listDeptFilter === dept ? '' : dept); setListDeptFilterOpen(false); }}
-                            className={`w-full flex items-center justify-between px-4 py-2 text-sm text-right transition-colors hover:bg-gray-50 ${listDeptFilter === dept ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}`}
-                          >
-                            <span className="text-right flex-1">{dept}</span>
-                            {listDeptFilter === dept && <Check className="w-3.5 h-3.5 text-[#1B3A6B] flex-shrink-0 mr-2" />}
-                          </button>
-                        ))}
-                        {listDeptFilter && (
-                          <button
-                            type="button"
-                            onClick={() => { setListDeptFilter(''); setListDeptFilterOpen(false); }}
-                            className="w-full px-4 py-2 text-xs text-red-500 text-right hover:bg-red-50 transition-colors border-t border-gray-100 mt-1"
-                          >
-                            נקה סינון
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                {/* Active department filter chip */}
-                {listDeptFilter && (
-                  <div className="flex items-center gap-2 mb-3" dir="rtl">
-                    <span className="flex items-center gap-1.5 px-3 py-1 bg-[#EFF6FF] text-[#1B3A6B] text-xs font-medium rounded-full border border-[#BFDBFE]">
-                      {listDeptFilter}
-                      <button
-                        type="button"
-                        onClick={() => setListDeptFilter('')}
-                        className="hover:text-blue-900 transition-colors ml-0.5"
-                      >
-                        <X className="w-3 h-3" />
-                      </button>
-                    </span>
-                  </div>
-                )}
-                <div className="flex gap-4 mb-4">
-                  {[{ key: 'my-lists', label: 'הרשימות שלי' }, { key: 'deleted', label: 'רשימות שנמחקו' }].map(({ key, label }) => (
-                    <button
-                      key={key}
-                      onClick={() => setActiveListTab(key as 'my-lists' | 'deleted')}
-                      className={`text-sm transition-colors pb-2 ${activeListTab === key ? 'text-gray-900 font-medium border-b-2 border-[#1B3A6B]' : 'text-gray-500'}`}
-                    >
-                      {label}
-                    </button>
-                  ))}
-                </div>
-                <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
-                  {activeListTab === 'my-lists' && (
-                    <div className="max-h-96 overflow-y-auto space-y-0">
-                      {PERSONAL_LISTS.filter(l => l.tab === 'mine').map((list, i, arr) => (
-                        <div key={list.id}>
-                          <div onClick={() => { setListName(list.name); setListMembers(list.members.map((m, mi) => ({ id: `edit-m-${mi}`, ...m }))); setListEditMode(true); setShowNewList(true); }} className="py-4 hover:bg-gray-50/50 px-4 transition-colors cursor-pointer flex items-center justify-between">
-                            <span className="text-sm text-gray-900">{list.name}</span>
-                            <div className="flex items-center gap-2">
-                              <button onClick={(e) => { e.stopPropagation(); setListName(list.name); setListOriginalName(list.name); setListMembers(list.members.map((m, mi) => ({ id: `dup-m-${mi}`, ...m }))); setListDuplicateMode(true); setShowNewList(true); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
-                                <Copy className="w-4 h-4 text-gray-400" />
-                              </button>
-                              <button onClick={(e) => { e.stopPropagation(); confirmDelete(() => {}); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
-                                <Trash2 className="w-4 h-4 text-gray-400" />
-                              </button>
-                            </div>
-                          </div>
-                          {i < arr.length - 1 && <div className="border-t border-gray-200/50"></div>}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                  {activeListTab === 'deleted' && (
-                    <div className="py-4 hover:bg-gray-50/50 px-4 transition-colors cursor-pointer flex items-center justify-between">
-                      <span className="text-sm text-gray-900">רשימה ישנה שנמחקה</span>
                       <div className="flex items-center gap-2">
-                        <button onClick={(e) => { e.stopPropagation(); setListOriginalName('רשימה ישנה שנמחקה'); setListName('רשימה ישנה שנמחקה'); setListDuplicateMode(true); setShowNewList(true); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
+                        <button onClick={(e) => { e.stopPropagation(); setTemplateName(t.name); setTemplateOriginalName(t.name); setTemplateDuplicateMode(true); setShowNewTemplate(true); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
                           <Copy className="w-4 h-4 text-gray-400" />
                         </button>
-                        <button onClick={(e) => { e.stopPropagation(); confirmDelete(() => {}, 'רשימה זו'); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
+                        <button onClick={(e) => { e.stopPropagation(); confirmDelete(() => {}); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
                           <Trash2 className="w-4 h-4 text-gray-400" />
                         </button>
                       </div>
                     </div>
-                  )}
-                </div>
-              </div>
-            )}
-            </div>{/* end flex-1 card content wrapper */}
-            </>
-            )}
-
-            {/* Spell checker card — always pinned to bottom */}
-            <div className="mt-4 rounded-2xl px-4 py-3.5 flex items-center gap-3" style={{
-              background: 'transparent', border: '1px solid #e5e7eb',
-            }}>
-              <div className="w-8 h-8 rounded-xl bg-gray-50 flex items-center justify-center flex-shrink-0">
-                <Check className="w-4 h-4 text-[#1B3A6B]" />
-              </div>
-              <div className="flex-1 text-right">
-                <p className="text-xs font-semibold text-gray-900">התקנת בדיקת איות</p>
-                <p className="text-[11px] text-gray-400 mt-0.5">שפר את איכות הכתיבה עם בדיקת איות חכמה</p>
-              </div>
-              <button onClick={() => setShowSpellCheckModal(true)} className="flex-shrink-0 px-3.5 py-1.5 rounded-lg text-xs font-medium text-white transition-all hover:opacity-90" style={{ background: '#1B3A6B' }}>
-                התקן
-              </button>
-            </div>
-          </div>
-        </div>
-
-      </div>
-
-      {/* Spell Check Install Modal */}
-      {showSpellCheckModal && (
-        <div className="fixed inset-0 flex items-center justify-center z-[9998]" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-          onClick={() => setShowSpellCheckModal(false)}>
-          <div className="bg-white rounded-3xl shadow-2xl w-[540px] max-w-[90vw] max-h-[90vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()} dir="rtl">
-            <div className="flex-shrink-0 flex items-center justify-between px-8 py-4 bg-white border-b border-gray-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
-                  <Check className="w-4 h-4 text-[#1B3A6B]" />
-                </div>
-                <h2 className="text-lg font-bold text-gray-900">התקנת בדיקת איות</h2>
-              </div>
-              <button onClick={() => setShowSpellCheckModal(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-8 py-6">
-            <ol className="space-y-5" dir="rtl">
-              {[
-                { step: 1, text: 'יש לפתוח את קובץ ההתקנה שירד אליכם' },
-                { step: 2, text: 'יש להכנס לתפריט של הכרום הנמצא למעלה ונראה כך:', hasIcon: true },
-                { step: 3, text: 'בתפריט יש לבחור ב־settings' },
-                { step: 4, text: 'יש ללחוץ בתפריט בצד שמאל Languages (במידה ולא נראה לעין, תרשמו בחיפוש)' },
-                { step: 5, text: 'במידה ויש עברית (Hebrew) ברשימה, יש למחוק ע״י לחיצה על התפריט ולאחר מכן Remove' },
-                { step: 6, text: 'יש ללחוץ על הכפתור add languages ואז להוסיף Hebrew' },
-                { step: 7, text: 'יש להפעיל את הכפתור ליד על מנת להפעיל בדיקת איות:', hasToggle: true },
-              ].map(({ step, text, hasIcon, hasToggle }) => (
-                <li key={step} className="flex items-start gap-3">
-                  <span className="flex-shrink-0 w-6 h-6 rounded-full bg-[#1B3A6B] text-white text-xs font-bold flex items-center justify-center mt-0.5">
-                    {step}
-                  </span>
-                  <div className="flex-1 text-sm text-gray-700 leading-relaxed">
-                    {text}
-                    {hasIcon && (
-                      <span className="inline-flex items-center gap-0.5 mx-1.5 px-2 py-0.5 bg-gray-100 rounded-md align-middle border border-gray-200">
-                        <span className="w-1 h-1 rounded-full bg-gray-500"></span>
-                        <span className="w-1 h-1 rounded-full bg-gray-500"></span>
-                        <span className="w-1 h-1 rounded-full bg-gray-500"></span>
-                      </span>
-                    )}
-                    {hasToggle && (
-                      <div className="w-9 h-5 rounded-full flex items-center px-0.5 inline-flex flex-shrink-0 align-middle mx-2" style={{ background: '#1B3A6B' }}>
-                        <div className="w-4 h-4 rounded-full bg-white shadow-sm ml-auto" />
-                      </div>
-                    )}
+                    {i < templates.length - 1 && <div className="border-t border-gray-200/50"></div>}
                   </div>
-                </li>
-              ))}
-            </ol>
-            </div>
+                ))}
+              </div>
+            )}
+            {activeSubTab === 'deleted' && (
+              <div>
+                {deletedTemplates.length === 0 ? (
+                  <div className="py-10 text-center text-sm text-gray-400">אין תבניות שנמחקו</div>
+                ) : deletedTemplates.map((t, i) => (
+                  <div key={t.id}>
+                    <div className="px-4 py-3.5 flex items-center justify-between gap-3">
+                      <span className="text-sm text-gray-900 flex-1">{t.name}</span>
+                      <div className="flex items-center gap-1">
+                        <button
+                          onClick={e => { e.stopPropagation(); setTemplateName(t.name); setTemplateOriginalName(t.name); setTemplateDuplicateMode(true); setShowNewTemplate(true); }}
+                          title="שכפול תבנית"
+                          className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors">
+                          <Copy className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={e => { e.stopPropagation(); confirmRestore(() => setDeletedTemplates(p => p.filter(x => x.id !== t.id))); }}
+                          title="שחזור תבנית"
+                          className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-[#1B3A6B] transition-colors">
+                          <RotateCcw className="w-4 h-4" />
+                        </button>
+                        <button
+                          onClick={e => { e.stopPropagation(); confirmDelete(() => setDeletedTemplates(p => p.filter(x => x.id !== t.id))); }}
+                          title="מחיקה לצמיתות"
+                          className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-red-500 transition-colors">
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    {i < deletedTemplates.length - 1 && <div className="border-t border-gray-100 mx-4" />}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
 
-      {/* Environment Request Modal */}
-      {showEnvRequestModal && (
-        <div className="fixed inset-0 flex items-center justify-center z-[9998]" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
-          onClick={() => setShowEnvRequestModal(false)}>
-          <div className="bg-white rounded-3xl shadow-2xl w-[620px] max-w-[90vw] max-h-[90vh] flex flex-col overflow-hidden" onClick={e => e.stopPropagation()} dir="rtl">
-
-            {/* Header — sticky */}
-            <div className="flex-shrink-0 flex items-center justify-between px-8 py-4 bg-white border-b border-gray-100">
-              <div className="flex items-center gap-2">
-                <div className="w-8 h-8 rounded-xl bg-gray-100 flex items-center justify-center">
-                  <Network className="w-4 h-4 text-[#1B3A6B]" />
-                </div>
-                <h2 className="text-lg font-bold text-gray-900">בקשת פתיחת סביבה</h2>
-              </div>
-              <button onClick={() => setShowEnvRequestModal(false)} className="text-gray-400 hover:text-gray-600 transition-colors">
-                <X className="w-5 h-5" />
+      {/* Signatures */}
+      {activeCard === 'signatures' && (
+        <div>
+          <div className="flex items-center gap-4 mb-4">
+            <button
+              onClick={() => setShowNewSignature(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-[#1B3A6B] text-white rounded-xl text-sm hover:bg-[#152e54] transition-colors flex-shrink-0"
+            >
+              <span>+</span><span>חתימה חדשה</span>
+            </button>
+            <div className="relative flex-1">
+              <input type="text" placeholder="חיפוש..." className="w-full pr-10 pl-10 py-2 bg-white/70 backdrop-blur-md rounded-xl text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 text-right" />
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <button
+                type="button"
+                onClick={() => setSigAgafFilterOpen(p => !p)}
+                className={`absolute left-3 top-1/2 -translate-y-1/2 p-0.5 rounded transition-colors ${sigAgafFilter ? 'text-[#1B3A6B]' : 'text-gray-400 hover:text-gray-600'}`}
+              >
+                <Filter className="w-4 h-4" />
               </button>
-            </div>
-
-            <div className="flex-1 overflow-y-auto px-8 py-6">
-            <div className="space-y-5">
-              {/* סוג הגוף */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">סוג הגוף</label>
-                <CustomSelect
-                  placeholder="בחר סוג גוף..."
-                  options={['ארגון', 'אגף', 'מחלקה']}
-                  value={envForm.bodyType}
-                  onChange={v => setEnvForm(f => ({ ...f, bodyType: v }))}
-                />
-              </div>
-
-              {/* שם הגוף */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">שם הגוף</label>
-                <input type="text" value={envForm.name} onChange={e => setEnvForm(f => ({ ...f, name: e.target.value }))}
-                  placeholder="הזן שם הגוף..." dir="rtl"
-                  className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm text-right focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 bg-white hover:border-gray-400 transition-colors" />
-              </div>
-
-              {/* לוגו / תמונת סביבה */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">תמונת סביבה</label>
-                <div className="flex items-center gap-4">
-                  {/* Upload area */}
-                  <label className="flex-1 cursor-pointer">
-                    <div className="flex flex-col items-center justify-center gap-1.5 px-4 py-4 border border-dashed border-gray-300 rounded-xl hover:border-[#1B3A6B]/40 hover:bg-blue-50/30 transition-colors">
-                      <div className="w-7 h-7 rounded-full bg-gray-100 flex items-center justify-center">
-                        <Plus className="w-4 h-4 text-gray-400" />
-                      </div>
-                      <span className="text-xs text-gray-500 font-medium">העלאת תמונה</span>
-                      <span className="text-[10px] text-gray-400">PNG, JPG עד 2MB</span>
-                    </div>
-                    <input
-                      type="file"
-                      accept="image/*"
-                      className="hidden"
-                      onChange={e => {
-                        const file = e.target.files?.[0];
-                        if (!file) return;
-                        const reader = new FileReader();
-                        reader.onload = ev => setEnvForm(f => ({ ...f, logoPreview: ev.target?.result as string }));
-                        reader.readAsDataURL(file);
-                      }}
-                    />
-                  </label>
-                  {/* Remove button */}
-                  {envForm.logoPreview && (
-                    <button type="button" onClick={() => setEnvForm(f => ({ ...f, logoPreview: '' }))}
-                      className="p-1.5 rounded-lg text-gray-300 hover:text-[#1B3A6B] hover:bg-[#EEF4FF] transition-colors flex-shrink-0">
-                      <X className="w-4 h-4" />
+              {sigAgafFilterOpen && (
+                <div className="absolute top-full mt-1 left-0 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-[99999]" style={{ minWidth: 200 }}>
+                  <p className="px-4 py-1.5 text-xs font-medium text-gray-400">סינון לפי אגף</p>
+                  {['אגף מבצעים', 'אגף לוגיסטיקה', 'אגף כוח אדם', 'אגף טכנולוגיה', 'אגף תכנון'].map(agaf => (
+                    <button
+                      key={agaf}
+                      onClick={() => { setSigAgafFilter(sigAgafFilter === agaf ? '' : agaf); setSigAgafFilterOpen(false); }}
+                      className={`w-full flex items-center justify-between px-4 py-2 text-sm text-right transition-colors hover:bg-gray-50 ${sigAgafFilter === agaf ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}`}
+                    >
+                      {agaf}
+                      {sigAgafFilter === agaf && <Check className="w-3.5 h-3.5 text-[#1B3A6B] flex-shrink-0 mr-2" />}
+                    </button>
+                  ))}
+                  {sigAgafFilter && (
+                    <button onClick={() => setSigAgafFilter('')} className="w-full px-4 py-2 text-xs text-red-400 hover:text-red-600 text-right border-t border-gray-100 mt-1 pt-2">
+                      נקה סינון
                     </button>
                   )}
                 </div>
+              )}
+            </div>
+          </div>
+          {sigAgafFilter && (
+            <div className="flex items-center gap-2 mb-3">
+              <span className="text-xs text-gray-500">מסונן לפי:</span>
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#EEF4FF] text-[#1B3A6B] rounded-lg text-xs font-medium">
+                {sigAgafFilter}
+                <button onClick={() => setSigAgafFilter('')} className="hover:text-red-500 transition-colors mr-1">×</button>
+              </span>
+            </div>
+          )}
+          <div className="flex gap-4 mb-4">
+            {([{ key: 'distribution', label: 'חתימה להפצה', soon: false }, { key: 'personal', label: 'חתימה אישית במסמך', soon: false }, { key: 'approver', label: 'חתימת מאשר', soon: true }] as const).map(({ key, label, soon }) => (
+              <div key={key} className="relative group">
+                <button
+                  onClick={() => !soon && setActiveSignatureTab(key)}
+                  className={`text-sm transition-colors pb-2 ${soon ? 'text-gray-400 cursor-default' : activeSignatureTab === key ? 'text-gray-900 font-medium border-b-2 border-[#1B3A6B]' : 'text-gray-500'}`}
+                >
+                  {label}
+                </button>
+                {soon && (
+                  <div className="absolute bottom-full mb-2 right-1/2 translate-x-1/2 bg-gray-800 text-white text-xs rounded-lg px-2.5 py-1.5 whitespace-nowrap opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-[99999]">
+                    Coming Soon
+                    <div className="absolute top-full right-1/2 translate-x-1/2 border-4 border-transparent border-t-gray-800"></div>
+                  </div>
+                )}
               </div>
-
-              {/* יוצרי המסמכים */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">
-                  יוצרי המסמכים
-                  <span className="text-xs font-normal text-gray-400 mr-1">(עד 3)</span>
-                </label>
-                <div className="flex flex-col gap-2">
-                  {[0, 1, 2].map(i => (
-                    <SearchableSelect key={i}
-                      value={envForm.creators[i] ?? ''}
-                      onChange={v => setEnvForm(f => { const c = [...f.creators]; c[i] = v; return { ...f, creators: c }; })}
-                      placeholder={`שם יוצר ${i + 1}...`} />
-                  ))}
-                </div>
-              </div>
-
-              {/* מאשרי המסמכים */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">מאשרי המסמכים לפי סוג אישור</label>
-                <div className="rounded-xl border border-gray-300 overflow-hidden divide-y divide-gray-100">
-                  {(['סא״ל', 'אל״ם', 'תא״ל', 'אלוף', 'רא״ל'] as const).map(rank => (
-                    <div key={rank} className="flex items-center gap-3 px-3 py-2 bg-white">
-                      <span className="text-sm font-bold text-[#1B3A6B] flex-shrink-0 w-10 text-right border-l border-gray-100 pl-3">{rank}</span>
-                      <div className="flex-1">
-                        <SearchableMultiSelect
-                          selected={envForm.approvers[rank]}
-                          onChange={v => setEnvForm(f => ({ ...f, approvers: { ...f.approvers, [rank]: v } }))}
-                          placeholder="בחר מאשרים..." noBorder />
-                      </div>
+            ))}
+          </div>
+          <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
+            <div className="max-h-96 overflow-y-auto space-y-0">
+              {signatureData[activeSignatureTab].map((sig, i) => (
+                <div key={sig.id}>
+                  <div onClick={() => { setSignatureType(activeSignatureTab); setSignatureEditMode(true); setShowNewSignature(true); }} className="py-4 hover:bg-gray-50/50 px-4 transition-colors cursor-pointer flex items-center justify-between">
+                    <span className="text-sm text-gray-900">{sig.name}</span>
+                    <div className="flex items-center gap-2 relative">
+                      <button onClick={(e) => { e.stopPropagation(); setSignatureType(activeSignatureTab); setSignatureDuplicateMode(true); setShowNewSignature(true); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
+                        <Copy className="w-4 h-4 text-gray-400" />
+                      </button>
+                      <button onClick={(e) => { e.stopPropagation(); confirmDelete(() => {}); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
+                        <Trash2 className="w-4 h-4 text-gray-400" />
+                      </button>
                     </div>
-                  ))}
+                  </div>
+                  {i < signatureData[activeSignatureTab].length - 1 && <div className="border-t border-gray-200/50"></div>}
                 </div>
-              </div>
-
-              {/* מפיצי המסמך */}
-              <div>
-                <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">מפיצי המסמך</label>
-                <SearchableMultiSelect
-                  selected={envForm.distributors}
-                  onChange={v => setEnvForm(f => ({ ...f, distributors: v }))}
-                  placeholder="בחר מפיצים..." />
-              </div>
-
-              {/* טלפונים */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">טלפון נייד ליצירת קשר</label>
-                  <input type="tel" value={envForm.mobilePhone} onChange={e => setEnvForm(f => ({ ...f, mobilePhone: e.target.value }))}
-                    placeholder="05X-XXXXXXX" dir="ltr"
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm text-left focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 bg-white hover:border-gray-400 transition-colors" />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">טלפון אדום ליצירת קשר</label>
-                  <input type="tel" value={envForm.redPhone} onChange={e => setEnvForm(f => ({ ...f, redPhone: e.target.value }))}
-                    placeholder="XXXX" dir="ltr"
-                    className="w-full px-4 py-2.5 border border-gray-300 rounded-xl text-sm text-left focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 bg-white hover:border-gray-400 transition-colors" />
-                </div>
-              </div>
-
-              {/* תבניות ומחלקות */}
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">בחירת תבניות</label>
-                  <MultiSelectDropdown
-                    options={['תבנית פקודה כללית', 'תבנית דוח שבועי', 'תבנית הודעה', 'תבנית דוח חודשי']}
-                    selected={envForm.templates}
-                    onChange={v => setEnvForm(f => ({ ...f, templates: v }))}
-                    placeholder="בחר תבניות..." />
-                </div>
-                <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-1.5 text-right">בחירת מחלקות</label>
-                  <MultiSelectDropdown
-                    options={['מחלקת משאבי אנוש', 'מחלקת כספים', 'מחלקת טכנולוגיה', 'מחלקת תפעול', 'מחלקת שיווק', 'מחלקת מכירות']}
-                    selected={envForm.departments}
-                    onChange={v => setEnvForm(f => ({ ...f, departments: v }))}
-                    placeholder="בחר מחלקות..." />
-                </div>
-              </div>
-            </div>
-
-            {/* Actions */}
-            <div className="flex gap-3 justify-end mt-8">
-              <button onClick={() => setShowEnvRequestModal(false)}
-                className="px-6 py-2.5 bg-gray-100 text-gray-700 rounded-xl text-sm font-medium hover:bg-gray-200 transition-colors">
-                ביטול
-              </button>
-              <button onClick={() => setShowEnvRequestModal(false)}
-                className="px-6 py-2.5 bg-[#1B3A6B] text-white rounded-xl text-sm font-medium hover:bg-[#152e54] transition-colors">
-                שלח בקשה
-              </button>
-            </div>
+              ))}
             </div>
           </div>
         </div>
       )}
+
+      {/* Distribution Lists */}
+      {activeCard === 'lists' && (
+        <div>
+          <div className="flex items-center gap-4 mb-4">
+            <button
+              onClick={() => setShowNewList(true)}
+              className="flex items-center gap-2 px-4 py-2 bg-[#1B3A6B] text-white rounded-xl text-sm hover:bg-[#152e54] transition-colors flex-shrink-0"
+            >
+              <span>+</span><span>רשימה חדשה</span>
+            </button>
+            <div className="relative flex-1">
+              <input type="text" placeholder="חיפוש..." className="w-full pr-10 pl-10 py-2 bg-white/70 backdrop-blur-md rounded-xl text-sm border border-gray-200 focus:outline-none focus:ring-2 focus:ring-[#1B3A6B]/50 text-right" />
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
+              <button
+                type="button"
+                onClick={() => setListDeptFilterOpen(p => !p)}
+                className={`absolute left-3 top-1/2 -translate-y-1/2 p-0.5 rounded transition-colors ${listDeptFilter ? 'text-[#1B3A6B]' : 'text-gray-400 hover:text-gray-600'}`}
+              >
+                <Filter className="w-4 h-4" />
+              </button>
+              {listDeptFilterOpen && (
+                <div className="absolute top-full mt-1 left-0 bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-[99999]" style={{ minWidth: 200 }}>
+                  <p className="px-4 py-1.5 text-xs font-medium text-gray-400">סינון לפי אגף</p>
+                  {['מחלקת משאבי אנוש', 'מחלקת כספים', 'מחלקת טכנולוגיה', 'מחלקת תפעול', 'מחלקת שיווק'].map(dept => (
+                    <button
+                      key={dept}
+                      type="button"
+                      onClick={() => { setListDeptFilter(listDeptFilter === dept ? '' : dept); setListDeptFilterOpen(false); }}
+                      className={`w-full flex items-center justify-between px-4 py-2 text-sm text-right transition-colors hover:bg-gray-50 ${listDeptFilter === dept ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}`}
+                    >
+                      <span className="text-right flex-1">{dept}</span>
+                      {listDeptFilter === dept && <Check className="w-3.5 h-3.5 text-[#1B3A6B] flex-shrink-0 mr-2" />}
+                    </button>
+                  ))}
+                  {listDeptFilter && (
+                    <button
+                      type="button"
+                      onClick={() => { setListDeptFilter(''); setListDeptFilterOpen(false); }}
+                      className="w-full px-4 py-2 text-xs text-red-500 text-right hover:bg-red-50 transition-colors border-t border-gray-100 mt-1"
+                    >
+                      נקה סינון
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          {/* Active department filter chip */}
+          {listDeptFilter && (
+            <div className="flex items-center gap-2 mb-3" dir="rtl">
+              <span className="flex items-center gap-1.5 px-3 py-1 bg-[#EFF6FF] text-[#1B3A6B] text-xs font-medium rounded-full border border-[#BFDBFE]">
+                {listDeptFilter}
+                <button
+                  type="button"
+                  onClick={() => setListDeptFilter('')}
+                  className="hover:text-blue-900 transition-colors ml-0.5"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </span>
+            </div>
+          )}
+          <div className="flex gap-4 mb-4">
+            {[{ key: 'my-lists', label: 'הרשימות שלי' }, { key: 'deleted', label: 'רשימות שנמחקו' }].map(({ key, label }) => (
+              <button
+                key={key}
+                onClick={() => setActiveListTab(key as 'my-lists' | 'deleted')}
+                className={`text-sm transition-colors pb-2 ${activeListTab === key ? 'text-gray-900 font-medium border-b-2 border-[#1B3A6B]' : 'text-gray-500'}`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
+            {activeListTab === 'my-lists' && (
+              <div className="max-h-96 overflow-y-auto space-y-0">
+                {PERSONAL_LISTS.filter(l => l.tab === 'mine').map((list, i, arr) => (
+                  <div key={list.id}>
+                    <div onClick={() => { setListName(list.name); setListMembers(list.members.map((m, mi) => ({ id: `edit-m-${mi}`, ...m }))); setListEditMode(true); setShowNewList(true); }} className="py-4 hover:bg-gray-50/50 px-4 transition-colors cursor-pointer flex items-center justify-between">
+                      <span className="text-sm text-gray-900">{list.name}</span>
+                      <div className="flex items-center gap-2">
+                        <button onClick={(e) => { e.stopPropagation(); setListName(list.name); setListOriginalName(list.name); setListMembers(list.members.map((m, mi) => ({ id: `dup-m-${mi}`, ...m }))); setListDuplicateMode(true); setShowNewList(true); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
+                          <Copy className="w-4 h-4 text-gray-400" />
+                        </button>
+                        <button onClick={(e) => { e.stopPropagation(); confirmDelete(() => {}); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
+                          <Trash2 className="w-4 h-4 text-gray-400" />
+                        </button>
+                      </div>
+                    </div>
+                    {i < arr.length - 1 && <div className="border-t border-gray-200/50"></div>}
+                  </div>
+                ))}
+              </div>
+            )}
+            {activeListTab === 'deleted' && (
+              <div className="py-4 hover:bg-gray-50/50 px-4 transition-colors cursor-pointer flex items-center justify-between">
+                <span className="text-sm text-gray-900">רשימה ישנה שנמחקה</span>
+                <div className="flex items-center gap-2">
+                  <button onClick={(e) => { e.stopPropagation(); setListOriginalName('רשימה ישנה שנמחקה'); setListName('רשימה ישנה שנמחקה'); setListDuplicateMode(true); setShowNewList(true); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
+                    <Copy className="w-4 h-4 text-gray-400" />
+                  </button>
+                  <button onClick={(e) => { e.stopPropagation(); confirmDelete(() => {}, 'רשימה זו'); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
+                    <Trash2 className="w-4 h-4 text-gray-400" />
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+      </div>
 
       {/* New Template Modal */}
       {showNewTemplate && (
@@ -4625,6 +4063,6 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
           </div>
         </div>
       )}
-    </div>
+    </>
   );
-}
+};
