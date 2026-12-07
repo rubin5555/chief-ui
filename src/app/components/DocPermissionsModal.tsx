@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react';
-import { User, ChevronDown, Eye, X, Phone, FileEdit, Trash2, Search, Plus, FileText, FileSpreadsheet, Users, Layers, List, PenLine, UserCheck, Network, Check, Download, Inbox, Clock, XCircle, CheckCircle2, Undo2, RotateCcw, ListChecks, type LucideIcon } from 'lucide-react';
+import { User, ChevronDown, Eye, X, Phone, FileEdit, Trash2, Search, Plus, FileText, FileSpreadsheet, Users, Layers, List, PenLine, UserCheck, Network, Check, Download, Inbox, Clock, XCircle, CheckCircle2, Undo2, RotateCcw, ListChecks, LayoutGrid, type LucideIcon } from 'lucide-react';
 
 // ─── Document clause hierarchy ───────────────────────────────────────────────
 const PERM_DOC_STRUCTURE = [
@@ -236,10 +236,10 @@ const VIA_META: Record<ViaKind, { label: string; Icon: LucideIcon; bg: string; f
 const DIRECT_VIA: Via = { kind: 'direct', id: 'direct', label: 'ישיר' };
 
 // Clause labels for section editors / approvers
-const PERM_CLAUSES: { id: string; label: string; chapter: string; depth: 0 | 1 }[] = PERM_DOC_STRUCTURE.flatMap(ch =>
+const PERM_CLAUSES: { id: string; num: string; title: string; label: string; chapter: string; path: string; depth: 0 | 1 }[] = PERM_DOC_STRUCTURE.flatMap(ch =>
   ch.sections.flatMap(s => [
-    { id: s.id, label: `${s.num}. ${s.title}`, chapter: ch.title, depth: 0 as const },
-    ...s.subs.map((ss, i) => ({ id: ss.id, label: `${s.num}.${i + 1} ${ss.title}`, chapter: ch.title, depth: 1 as const })),
+    { id: s.id, num: s.num, title: s.title, label: `${s.num}. ${s.title}`, chapter: ch.title, path: ch.title, depth: 0 as const },
+    ...s.subs.map((ss, i) => ({ id: ss.id, num: `${s.num}.${i + 1}`, title: ss.title, label: `${s.num}.${i + 1} ${ss.title}`, chapter: ch.title, path: `${ch.title} › ${s.num}. ${s.title}`, depth: 1 as const })),
   ]));
 const clauseLabel = (id?: string) => PERM_CLAUSES.find(c => c.id === id)?.label ?? '';
 
@@ -262,6 +262,11 @@ function ViaTile({ kind, size = 24 }: { kind: ViaKind; size?: number }) {
   );
 }
 
+// The signed-in user (mock). Nobody can remove themselves from "ניהול פקודה".
+const ME: PermUser = { id: 'me', name: 'יונתן מור', idNumber: '198765432', environment: 'ארגון א׳' };
+const MGMT_PERM = 2;
+const isSelfLocked = (g: Grant) => g.perm === MGMT_PERM && g.person.id === ME.id;
+
 // Seed so the dialog opens with realistic content
 const SEED_GRANTS: Grant[] = (() => {
   const P = (id: string) => PERM_PEOPLE_POOL.find(p => p.id === id)!;
@@ -272,6 +277,7 @@ const SEED_GRANTS: Grant[] = (() => {
   miraz.members.forEach(m => g.push({ perm: 0, person: m, via: { kind: 'miraz', id: miraz.id, label: miraz.name } }));
   list.members.forEach(m => g.push({ perm: 0, person: m, via: { kind: 'list', id: list.id, label: list.name } }));
   g.push({ perm: 1, person: P('p3'), via: DIRECT_VIA });
+  g.push({ perm: 2, person: ME, via: DIRECT_VIA });
   g.push({ perm: 2, person: P('p1'), via: DIRECT_VIA });
   g.push({ perm: 3, person: P('p2'), via: DIRECT_VIA, clause: 's1' });
   g.push({ perm: 3, person: P('p2'), via: DIRECT_VIA, clause: 's3' });
@@ -286,8 +292,8 @@ type BasketItem = { via: Via; people: PermUser[] };
 let SAVED_GRANTS: Grant[] = SEED_GRANTS;
 
 /** "Add" dialog: sources on the right, a basket of everything picked (across all sources) on the left. */
-function AddPermissionsDialog({ permLabel, clauseMode, isGranted, onAdd, onClose }: {
-  permLabel: string; clauseMode: boolean;
+function AddPermissionsDialog({ permLabel, clauseMode, initialClauses = [], isGranted, onAdd, onClose }: {
+  permLabel: string; clauseMode: boolean; initialClauses?: string[];
   isGranted: (personId: string) => boolean;
   onAdd: (items: BasketItem[], clauses: string[]) => void;
   onClose: () => void;
@@ -301,7 +307,7 @@ function AddPermissionsDialog({ permLabel, clauseMode, isGranted, onAdd, onClose
   const [listTab, setListTab] = useState<'mine' | 'all'>('mine');
   const [expanded, setExpanded] = useState<string | null>(null);
   const [basket, setBasket] = useState<BasketItem[]>([]);
-  const [clauses, setClauses] = useState<string[]>([]);
+  const [clauses, setClauses] = useState<string[]>(initialClauses);
   const [clauseOpen, setClauseOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [manualUser, setManualUser] = useState('');
@@ -709,27 +715,31 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     { label: 'ניהול פקודה', short: 'ניהול פקודה', role: 'מנהל פקודה', Icon: Network,
       desc: 'מנהלים את הפקודה כמו ״בעל פקודה״: עורכים ומאשרים את כל הסעיפים ומשנים את סדר הפקודה.' },
     { label: 'עורכי סעיפים', short: 'עורכי סעיפים', role: 'עורך סעיף', Icon: PenLine,
-      desc: 'יכולים לערוך את הסעיף שבעבורו ניתנה ההרשאה, כשהפקודה ״בהכנה״. אינם משויכים לרשימת התפוצה.' },
+      desc: 'יכולים לערוך את הסעיף שבעבורו ניתנה ההרשאה, כשהפקודה ״בהכנה״.' },
     { label: 'מאשרי סעיף', short: 'מאשרי סעיף', role: 'מאשר סעיף', Icon: UserCheck,
-      desc: 'יכולים לאשר את הסעיף שבעבורו ניתנה ההרשאה, כשהפקודה ״בהכנה״. אינם משויכים לרשימת התפוצה.' },
+      desc: 'יכולים לאשר את הסעיף שבעבורו ניתנה ההרשאה, כשהפקודה ״בהכנה״. אישור כולל גם הרשאת עריכה לסעיף.' },
   ];
+  const ALL_IDX = -1;
+  const REQUESTS_IDX = PERMISSIONS.length;
 
   const [activeIdx, setActiveIdx] = useState(initialTab);
   const [grants, setGrants]       = useState<Grant[]>(SAVED_GRANTS);
-  const [unexcluded, setUnexcluded] = useState<Set<string>>(new Set());
   const [removed, setRemoved]     = useState<Set<string>>(new Set());
+  const [unexcluded, setUnexcluded] = useState<Set<string>>(new Set());
   const initialKeys = useRef(new Set(SAVED_GRANTS.map(grantKey))).current;
-  const [view, setView]           = useState<'flat' | 'source' | 'clause'>('flat');
+  const [allView, setAllView]     = useState<'person' | 'perm'>('person');
+  const [typeView, setTypeView]   = useState<'flat' | 'source'>('flat');
+  const [clauseView, setClauseView] = useState<'flat' | 'source'>('flat');
   const [listQ, setListQ]         = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
-  const [selected, setSelected]   = useState<Set<string>>(new Set());
   const [selMode, setSelMode]     = useState(false);
+  const [selected, setSelected]   = useState<Set<string>>(new Set());
   const [addOpen, setAddOpen]     = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
+  const [focusClause, setFocusClause]   = useState<string>(PERM_CLAUSES[0].id);
+  const [checkedClauses, setCheckedClauses] = useState<string[]>([]);
 
-  const REQUESTS_IDX = PERMISSIONS.length;
-  const isRequests = activeIdx === REQUESTS_IDX;
   const [requests, setRequests]             = useState<PermRequest[]>(PERM_REQUESTS_DATA);
   const [reqTab, setReqTab]                 = useState<'pending'|'handled'>('pending');
   const [reqSearch, setReqSearch]           = useState('');
@@ -737,21 +747,45 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   const [rejectText, setRejectText]         = useState('');
   const pendingCount = requests.filter(r => r.status === 'pending').length;
 
+  const isAll      = activeIdx === ALL_IDX;
+  const isRequests = activeIdx === REQUESTS_IDX;
   const isClauseMode = activeIdx === 3 || activeIdx === 4;
-  useEffect(() => { if (!isClauseMode && view === 'clause') setView('flat'); }, [isClauseMode, view]);
-  useEffect(() => { setSelected(new Set()); }, [activeIdx, view, listQ, selMode]);
-  useEffect(() => { setSelMode(false); }, [activeIdx]);
+  const isTypeTab  = activeIdx >= 0 && activeIdx < PERMISSIONS.length && !isClauseMode;
+  const isTree     = isClauseMode;                 // section tabs always show the tree
+  const isListTab  = isTypeTab;
+  const listView   = typeView;
 
   const isExcl = (g: Grant) => !!g.excluded && !unexcluded.has(grantKey(g));   // saved removal, still in effect
-  const live = (g: Grant) => !removed.has(grantKey(g)) && !isExcl(g);
-  const isNew = (g: Grant) => !initialKeys.has(grantKey(g));
-  const permGrants = (idx: number) => grants.filter(g => g.perm === idx);
-  const peopleCount = (idx: number) => new Set(permGrants(idx).filter(live).map(g => g.person.id)).size;
+  const live   = (g: Grant) => !removed.has(grantKey(g)) && !isExcl(g);
+  const isNew  = (g: Grant) => !initialKeys.has(grantKey(g));
+  const permGrants  = (idx: number) => grants.filter(g => g.perm === idx);
+  const peopleCount = (idx: number) => new Set((idx === ALL_IDX ? grants : permGrants(idx)).filter(live).map(g => g.person.id)).size;
   const rolesOf = (personId: string) =>
     PERMISSIONS.map((p, i) => ({ i, role: p.role })).filter(({ i }) => grants.some(g => g.perm === i && g.person.id === personId && live(g)));
 
-  const removeGrants = (gs: Grant[]) => {
-    // a saved-excluded member that was brought back in this session: just undo that
+  // first clause of the active tab that has people, so the tree opens on something useful
+  useEffect(() => {
+    setSelMode(false); setSelected(new Set()); setCheckedClauses([]); setListQ(''); setClauseView('flat');
+    if (activeIdx === 3 || activeIdx === 4) {
+      const withPeople = PERM_CLAUSES.find(c => grants.some(g => g.perm === activeIdx && g.clause === c.id && !isExcl(g)));
+      setFocusClause((withPeople ?? PERM_CLAUSES[0]).id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeIdx]);
+  useEffect(() => { setSelected(new Set()); }, [allView, typeView, clauseView, listQ, selMode, focusClause, checkedClauses]);
+
+  /* ── removal: the single place that decides what a removal does ──
+     Pending until "אישור". Grants added in this session are dropped outright; saved grants are marked.
+     Removing a person anywhere (one permission, one group, the whole document) removes them from the
+     whole document: every permission, every source. Restoring brings all of it back.
+     You cannot remove yourself from "ניהול פקודה".
+     (Blacklist rules from the upcoming spec belong here.) */
+  const personGrants = (input: Grant[]) => {
+    const ids = new Set(input.map(g => g.person.id));
+    return grants.filter(g => ids.has(g.person.id));
+  };
+  const removeGrants = (input: Grant[]) => {
+    let gs = personGrants(input).filter(g => !isSelfLocked(g) && (live(g) || (g.excluded && unexcluded.has(grantKey(g)))));
     const back = gs.filter(g => g.excluded && unexcluded.has(grantKey(g))).map(grantKey);
     if (back.length) setUnexcluded(p => { const n = new Set(p); back.forEach(k => n.delete(k)); return n; });
     gs = gs.filter(g => !g.excluded);
@@ -760,11 +794,13 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     const existing = gs.filter(g => !isNew(g)).map(grantKey);
     if (existing.length) setRemoved(p => { const n = new Set(p); existing.forEach(k => n.add(k)); return n; });
   };
-  const restoreGrants = (gs: Grant[]) => {
+  const restoreGrants = (input: Grant[]) => {
+    const gs = personGrants(input).filter(g => removed.has(grantKey(g)) || isExcl(g));
     setRemoved(p => { const n = new Set(p); gs.forEach(g => n.delete(grantKey(g))); return n; });
     const ex = gs.filter(g => g.excluded).map(grantKey);
     if (ex.length) setUnexcluded(p => { const n = new Set(p); ex.forEach(k => n.add(k)); return n; });
   };
+  /** remove a person from the whole document (every permission, every source) */
 
   const addFromBasket = (items: BasketItem[], clauses: string[]) => {
     const scopes = isClauseMode ? clauses : [undefined];
@@ -782,10 +818,10 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     setAddOpen(false);
   };
 
-  const added   = grants.filter(g => isNew(g)).length;
-  const dirty   = added > 0 || removed.size > 0 || unexcluded.size > 0;
-  const tabAdded   = permGrants(activeIdx).filter(g => isNew(g) || (g.excluded && unexcluded.has(grantKey(g)))).length;
-  const tabRemoved = permGrants(activeIdx).filter(g => removed.has(grantKey(g))).length;
+  const dirty = grants.some(isNew) || removed.size > 0 || unexcluded.size > 0;
+  const scopeGrants = isAll ? grants : permGrants(activeIdx);
+  const tabAdded   = scopeGrants.filter(g => isNew(g) || (g.excluded && unexcluded.has(grantKey(g)))).length;
+  const tabRemoved = scopeGrants.filter(g => removed.has(grantKey(g))).length;
   const requestClose = () => { if (dirty) setConfirmClose(true); else onClose(); };
 
   // "אישור": removed group members stay as excluded; whole removed groups and direct grants are dropped
@@ -796,7 +832,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
       if (g.excluded && unexcluded.has(k)) return [{ ...g, excluded: false }];
       return [g];
     });
-    const groupKey = (g: Grant) => `${g.perm}|${viaKey(g.via)}`;
+    const groupKey = (g: Grant) => `${g.perm}|${viaKey(g.via)}|${g.clause ?? ''}`;
     const fullyExcluded = new Set([...new Set(next.filter(g => isGroupVia(g.via)).map(groupKey))]
       .filter(k => next.filter(g => groupKey(g) === k).every(g => g.excluded)));
     SAVED_GRANTS = next.filter(g => !fullyExcluded.has(groupKey(g)));
@@ -963,83 +999,122 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     );
   };
 
-  /* ── list rows ── */
+
+  /* ── rows ── */
   type Row = { key: string; person: PermUser; clause?: string; grants: Grant[] };
   const q = listQ.trim();
-  const tabGrantsAll = permGrants(activeIdx).filter(g => !q || g.person.name.includes(q) || g.person.idNumber.includes(q) || g.via.label.includes(q));
-  const tabGrants = view === 'source' ? tabGrantsAll : tabGrantsAll.filter(g => !isExcl(g));
-  const toRows = (gs: Grant[], prefix = ''): Row[] => {
+  const matches = (g: Grant) => !q || g.person.name.includes(q) || g.person.idNumber.includes(q) || g.via.label.includes(q);
+  const toRows = (gs: Grant[], prefix = '', byClause = isClauseMode): Row[] => {
     const m = new Map<string, Row>();
     gs.forEach(g => {
-      const k = `${prefix}${g.person.id}|${isClauseMode ? g.clause ?? '' : ''}`;
-      const r = m.get(k) ?? { key: k, person: g.person, clause: isClauseMode ? g.clause : undefined, grants: [] };
+      const k = `${prefix}${g.person.id}|${byClause ? g.clause ?? '' : ''}`;
+      const r = m.get(k) ?? { key: k, person: g.person, clause: byClause ? g.clause : undefined, grants: [] };
       r.grants.push(g); m.set(k, r);
     });
     return [...m.values()];
   };
-
-  // list model for the current view (rows are what the user can select)
-  type Group = { id: string; title: string; via?: Via; gs: Grant[]; rows: Row[]; removable: boolean };
+  type Group = { id: string; title: string; via?: Via; icon?: LucideIcon; gs: Grant[]; rows: Row[]; removable: boolean; perm?: number; sub?: Group[] };
   const VIA_ORDER: ViaKind[] = ['direct', 'request', 'miraz', 'hamal', 'list', 'doc', 'excel'];
-  const listGroups: Group[] | null = view === 'flat' ? null : view === 'source'
-    ? (() => {
-        const m = new Map<string, { via: Via; gs: Grant[] }>();
-        tabGrants.forEach(g => { const k = viaKey(g.via); const e = m.get(k) ?? { via: g.via, gs: [] }; e.gs.push(g); m.set(k, e); });
-        return [...m.entries()].sort((a, b) => VIA_ORDER.indexOf(a[1].via.kind) - VIA_ORDER.indexOf(b[1].via.kind))
-          .map(([k, { via, gs }]) => ({ id: `src-${k}`, title: via.kind === 'direct' ? 'ישיר (נוסף ידנית)' : via.label, via, gs, rows: toRows(gs, `src-${k}#`), removable: via.kind !== 'direct' }));
-      })()
-    : PERM_CLAUSES.map(c => ({ c, gs: tabGrants.filter(g => g.clause === c.id) })).filter(x => x.gs.length)
-        .map(({ c, gs }) => ({ id: `cl-${c.id}`, title: c.label, gs, rows: toRows(gs, `cl-${c.id}#`), removable: true }));
-  const flatRows = view === 'flat'
-    ? toRows(tabGrants).sort((a, b) => isClauseMode ? PERM_CLAUSES.findIndex(c => c.id === a.clause) - PERM_CLAUSES.findIndex(c => c.id === b.clause) : 0)
-    : [];
-  const allRows = listGroups ? listGroups.flatMap(g => g.rows) : flatRows;
-  const selRows = allRows.filter(r => selected.has(r.key));
+  const groupByVia = (gs: Grant[], prefix: string, byClause: boolean): Group[] => {
+    const m = new Map<string, { via: Via; gs: Grant[] }>();
+    gs.forEach(g => { const k = viaKey(g.via); const e = m.get(k) ?? { via: g.via, gs: [] }; e.gs.push(g); m.set(k, e); });
+    return [...m.entries()].sort((a, b) => VIA_ORDER.indexOf(a[1].via.kind) - VIA_ORDER.indexOf(b[1].via.kind))
+      .map(([k, { via, gs: vgs }]) => ({ id: `${prefix}${k}`, title: via.kind === 'direct' ? 'ישיר (נוסף ידנית)' : via.label, via, gs: vgs,
+        rows: toRows(vgs, `${prefix}${k}#`, byClause), removable: via.kind !== 'direct' }));
+  };
+
+  // list model for the current tab/view (rows are the selectable units)
+  const model: { flat?: Row[]; groups?: Group[] } = (() => {
+    if (isAll && allView === 'person') {
+      const gs = grants.filter(g => !isExcl(g) && matches(g));
+      const byPerson = new Map<string, Row>();
+      gs.forEach(g => { const r = byPerson.get(g.person.id) ?? { key: `p#${g.person.id}`, person: g.person, grants: [] }; r.grants.push(g); byPerson.set(g.person.id, r); });
+      return { flat: [...byPerson.values()] };
+    }
+    if (isAll) {
+      return { groups: PERMISSIONS.map((P, i) => {
+        const gs = permGrants(i).filter(matches);
+        const byClause = i === 3 || i === 4;
+        const sub = groupByVia(gs, `perm${i}-`, byClause);
+        return { id: `perm${i}`, title: P.label, icon: P.Icon, gs, rows: sub.flatMap(s => s.rows), removable: false, perm: i, sub };
+      }).filter(g => g.gs.length) };
+    }
+    if (isClauseMode) {
+      const ids = checkedClauses.length ? PERM_CLAUSES.filter(c => checkedClauses.includes(c.id)).map(c => c.id) : [focusClause];
+      const gsOf = (id: string) => permGrants(activeIdx).filter(g => g.clause === id && !isExcl(g) && matches(g));
+      if (clauseView === 'flat') return { flat: ids.flatMap(id => toRows(gsOf(id), `cl-${id}#`, true)) };
+      return { groups: ids.flatMap(id => groupByVia(gsOf(id), `cl-${id}-`, true)) };
+    }
+    if (isListTab) {
+      const gs = permGrants(activeIdx).filter(matches);
+      if (listView === 'flat') return { flat: toRows(gs.filter(g => !isExcl(g))).sort((a, b) => PERM_CLAUSES.findIndex(c => c.id === a.clause) - PERM_CLAUSES.findIndex(c => c.id === b.clause)) };
+      return { groups: groupByVia(gs, 'src-', isClauseMode) };
+    }
+    return {};
+  })();
+  const allRows = model.flat ?? (model.groups ?? []).flatMap(g => g.rows);
+  const selRows = allRows.filter(r => selected.has(r.key) && r.grants.some(live));
   const selState = (rows: Row[]): 'on' | 'off' | 'mixed' => {
     const n = rows.filter(r => selected.has(r.key)).length;
     return n === 0 ? 'off' : n === rows.length ? 'on' : 'mixed';
   };
   const setRowsSelected = (rows: Row[], on: boolean) =>
     setSelected(p => { const n = new Set(p); rows.forEach(r => on ? n.add(r.key) : n.delete(r.key)); return n; });
-  // checkboxes exist only in multi-select mode (toggled from the list header)
-  const SelBox = ({ state, onToggle, label }: { state: 'on' | 'off' | 'mixed'; onToggle: () => void; label: string }) => (
-    <button type="button" role="checkbox" aria-checked={state === 'mixed' ? 'mixed' : state === 'on'} aria-label={label}
+  const lockedRow = (r: Row) => r.grants.length > 0 && r.grants.every(isSelfLocked);
+  // already-removed rows and locked rows (yourself in ניהול פקודה) can't be selected for removal
+  const selectableRows = (rows: Row[]) => rows.filter(r => !lockedRow(r) && r.grants.some(live) && !(isAll && allView === 'person' && r.person.id === ME.id));
+
+  const SelBox = ({ state, onToggle, label, disabled }: { state: 'on' | 'off' | 'mixed'; onToggle: () => void; label: string; disabled?: boolean }) => (
+    <button type="button" role="checkbox" aria-checked={state === 'mixed' ? 'mixed' : state === 'on'} aria-label={label} disabled={disabled}
       onClick={e => { e.stopPropagation(); onToggle(); }}
-      className={`w-4 h-4 rounded border-[1.5px] flex items-center justify-center flex-shrink-0 transition-colors ${state === 'off' ? 'border-gray-300 bg-white hover:border-[#1B3A6B]' : 'bg-[#1B3A6B] border-[#1B3A6B]'}`}>
+      className={`w-4 h-4 rounded border-[1.5px] flex items-center justify-center flex-shrink-0 transition-colors disabled:opacity-30 disabled:cursor-not-allowed ${state === 'off' ? 'border-gray-300 bg-white hover:border-[#1B3A6B]' : 'bg-[#1B3A6B] border-[#1B3A6B]'}`}>
       {state === 'on' && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
       {state === 'mixed' && <span className="w-2 h-[2px] rounded bg-white" />}
     </button>
   );
+  const LockedTrash = () => (
+    <span className="group/lock relative flex items-center justify-center p-1 text-gray-200 cursor-not-allowed" aria-label="אי אפשר להסיר את עצמך מניהול הפקודה">
+      <Trash2 className="w-3.5 h-3.5" />
+      <span className="pointer-events-none absolute top-full left-0 mt-1 px-2 py-1 rounded-md bg-gray-900 text-white text-[11px] whitespace-nowrap shadow-lg opacity-0 group-hover/lock:opacity-100 transition-opacity z-30">אי אפשר להסיר את עצמך מניהול הפקודה</span>
+    </span>
+  );
 
-  const RowLine = ({ row, showClause, showVia, indent }: { row: Row; showClause: boolean; showVia: boolean; indent?: boolean }) => {
-    const savedOut = row.grants.every(isExcl);                                 // removed earlier and saved
-    const allRemoved = !savedOut && row.grants.every(g => removed.has(grantKey(g)) || isExcl(g));
+  type Cols = { clause?: boolean; via?: boolean; roles?: boolean };
+  const gridOf = (c: Cols) => [selMode ? '18px' : null, c.clause ? '150px' : null, '1fr', '96px', '76px', c.via ? '180px' : null, c.roles ? '230px' : null, '32px'].filter(Boolean).join(' ');
+
+  const RowLine = ({ row, cols, indent, onRemove }: { row: Row; cols: Cols; indent?: boolean; onRemove?: (r: Row) => void }) => {
+    const savedOut = row.grants.every(isExcl);
+    const allRemoved = !savedOut && row.grants.every(g => removed.has(grantKey(g)) || isExcl(g) || isSelfLocked(g)) && row.grants.some(g => removed.has(grantKey(g)));
     const broughtBack = row.grants.some(g => g.excluded && unexcluded.has(grantKey(g)));
     const allNew = row.grants.every(isNew) || broughtBack;
     const out = savedOut || allRemoved;
     const shown = out ? row.grants : row.grants.filter(live);
-    const vias = [...new Map(shown.map(g => [viaKey(g.via), g.via])).values()];
-    const roles = rolesOf(row.person.id);
-    const cols = [selMode ? '18px' : null, showClause ? '150px' : null, '1fr', '96px', '76px', showVia ? '170px' : null, '190px', '32px'].filter(Boolean).join(' ');
+    const vias = [...new Map((shown.length ? shown : row.grants).map(g => [viaKey(g.via), g.via])).values()];
+    const isMe = row.person.id === ME.id;
+    const locked = lockedRow(row) || (isAll && allView === 'person' && isMe);
+    const canSelect = selectableRows([row]).length > 0;
     const isSel = selected.has(row.key);
     const bar = allRemoved ? CHANGE.removed.bar : allNew ? CHANGE.added.bar : null;
     const muted = out ? 'text-gray-300 line-through decoration-gray-300' : '';
+    const roles = cols.roles ? rolesOf(row.person.id) : [];
     return (
-      <div className={`relative grid items-center px-4 py-2.5 transition-colors ${isSel ? 'bg-[#EEF4FF]' : 'hover:bg-gray-50'} ${selMode ? 'cursor-pointer' : ''}`}
-        onClick={selMode ? () => setRowsSelected([row], !isSel) : undefined} style={{ gridTemplateColumns: cols, columnGap: 8, borderBottom: '1px solid #f5f5f5' }}>
+      <div className={`relative grid items-center px-4 py-2.5 transition-colors ${isSel ? 'bg-[#EEF4FF]' : 'hover:bg-gray-50'} ${selMode && canSelect ? 'cursor-pointer' : ''}`}
+        onClick={selMode && canSelect ? () => setRowsSelected([row], !isSel) : undefined}
+        style={{ gridTemplateColumns: gridOf(cols), columnGap: 8, borderBottom: '1px solid #f5f5f5' }}>
         {bar && <span className="absolute right-0 top-1.5 bottom-1.5 w-[3px] rounded-l-full" style={{ background: bar }} />}
-        {selMode && <SelBox state={isSel ? 'on' : 'off'} onToggle={() => setRowsSelected([row], !isSel)} label={`בחירת ${row.person.name}`} />}
-        {showClause && (
+        {selMode && <SelBox state={isSel ? 'on' : 'off'} disabled={!canSelect} onToggle={() => setRowsSelected([row], !isSel)} label={`בחירת ${row.person.name}`} />}
+        {cols.clause && (
           <span className="min-w-0"><span className="inline-block max-w-full truncate text-[11px] font-semibold text-[#1B3A6B] bg-[#F6F8FC] border border-[#E3E9F4] px-1.5 py-0.5 rounded-md">{clauseLabel(row.clause)}</span></span>
         )}
         <span className={`flex items-center gap-1.5 min-w-0 ${indent ? 'pr-8' : ''}`}>
           <span className={`text-xs font-medium truncate ${out ? muted : 'text-gray-800'}`}>{row.person.name}</span>
-          {allRemoved && <span className="flex-shrink-0 px-1.5 py-px rounded text-[10px] font-medium" style={{ background: CHANGE.removed.bg, color: CHANGE.removed.fg }}>יוסר</span>}
+          {isMe && <span className="flex-shrink-0 px-1.5 py-px rounded text-[10px] font-semibold bg-[#EEF4FF] text-[#1B3A6B]">אני</span>}
+          {allRemoved && <span className="flex-shrink-0 px-1.5 py-px rounded text-[10px] font-medium" style={{ background: CHANGE.removed.bg, color: CHANGE.removed.fg }}>{isAll && allView === 'person' ? 'יוסר מהמסמך' : 'יוסר'}</span>}
           {savedOut && <span className="flex-shrink-0 px-1.5 py-px rounded text-[10px] font-medium bg-gray-100 text-gray-500">הוסר</span>}
         </span>
         <span className={`text-center text-xs tabular-nums ${out ? muted : 'text-gray-600'}`}>{row.person.idNumber || '—'}</span>
         <span className={`text-center text-xs truncate ${out ? muted : 'text-gray-600'}`}>{row.person.environment || '—'}</span>
-        {showVia && (
+        {cols.via && (
           <span className={`flex items-center gap-1.5 min-w-0 ${out ? 'opacity-50' : ''}`}>
             <ViaTile kind={vias[0].kind} size={22} />
             <span className="text-[11px] text-gray-600 truncate">{vias[0].label}</span>
@@ -1048,114 +1123,329 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
             )}
           </span>
         )}
-        <span className="flex flex-wrap gap-1 min-w-0">
-          {roles.length === 0
-            ? <span className="text-[11px] text-gray-300">—</span>
-            : roles.map(r => (
-              <span key={r.i} className={`text-[10.5px] px-1.5 py-0.5 rounded-full whitespace-nowrap ${r.i === activeIdx ? 'bg-[#EEF4FF] text-[#1B3A6B] font-semibold' : 'bg-gray-100 text-gray-500'}`}>{r.role}</span>
+        {cols.roles && (
+          <span className={`flex flex-wrap gap-1 min-w-0 ${out ? 'opacity-50' : ''}`}>
+            {(roles.length ? roles : out ? [...new Set(row.grants.map(g => g.perm))].map(i => ({ i, role: PERMISSIONS[i].role })) : []).map(r => (
+              <span key={r.i} className="text-[10.5px] px-1.5 py-0.5 rounded-full whitespace-nowrap bg-gray-100 text-gray-600">{r.role}</span>
             ))}
-        </span>
-        {out ? (
+          </span>
+        )}
+        {selMode ? <span /> : out ? (
           <button type="button" onClick={e => { e.stopPropagation(); restoreGrants(row.grants); }} title={savedOut ? 'החזרה' : 'ביטול הסרה'} aria-label={savedOut ? 'החזרה' : 'ביטול הסרה'}
             className="flex items-center justify-center p-1 rounded text-gray-400 hover:text-[#1B3A6B] transition-colors"><RotateCcw className="w-3.5 h-3.5" /></button>
-        ) : (
-          <button type="button" onClick={e => { e.stopPropagation(); removeGrants(row.grants.filter(live)); }} title="הסרה" aria-label="הסרה"
+        ) : locked ? <LockedTrash /> : (
+          <button type="button" onClick={e => { e.stopPropagation(); onRemove ? onRemove(row) : removeGrants(row.grants.filter(live)); }} title="הסרה" aria-label="הסרה"
             className="flex items-center justify-center p-1 rounded text-gray-400 hover:text-[#1B3A6B] transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
         )}
       </div>
     );
   };
 
-  const HeaderRow = ({ showClause, showVia }: { showClause: boolean; showVia: boolean }) => {
-    const cols = [selMode ? '18px' : null, showClause ? '150px' : null, '1fr', '96px', '76px', showVia ? '170px' : null, '190px', '32px'].filter(Boolean).join(' ');
-    const st = selState(allRows);
+  const HeaderRow = ({ cols }: { cols: Cols }) => {
+    const rows = selectableRows(allRows);
+    const st = selState(rows);
     return (
-      <div className="sticky top-0 z-10 grid items-center px-4 py-2 text-[10px] font-semibold text-gray-500 select-none" style={{ background: '#EBEBEB', gridTemplateColumns: cols, columnGap: 8 }}>
-        {selMode && <SelBox state={st} onToggle={() => setRowsSelected(allRows, st !== 'on')} label="בחירת הכל" />}
-        {showClause && <span>סעיף</span>}
+      <div className="sticky top-0 z-10 grid items-center px-4 py-2 text-[10px] font-semibold text-gray-500 select-none" style={{ background: '#EBEBEB', gridTemplateColumns: gridOf(cols), columnGap: 8 }}>
+        {selMode && <SelBox state={st} onToggle={() => setRowsSelected(rows, st !== 'on')} label="בחירת הכל" />}
+        {cols.clause && <span>סעיף</span>}
         <span>שם</span><span className="text-center">תעודת זהות</span><span className="text-center">ארגון</span>
-        {showVia && <span>מקור</span>}
-        <span>הרשאות במסמך</span><span />
+        {cols.via && <span>מקור</span>}
+        {cols.roles && <span>הרשאות במסמך</span>}
+        <span />
       </div>
     );
   };
 
-  const GroupHeader = ({ id, title, tile, count, gs, removable, rows }: { id: string; title: string; tile?: ReactNode; count: number; gs: Grant[]; removable: boolean; rows: Row[] }) => {
-    const open = !collapsed.has(id);
+  const GroupHeader = ({ g, level = 0, onRemove }: { g: Group; level?: 0 | 1; onRemove?: (g: Group) => void }) => {
+    const open = !collapsed.has(g.id);
+    const rows = selectableRows(g.rows);
     const st = selState(rows);
-    const outCount = new Set(gs.filter(isExcl).map(g => g.person.id)).size;
-    const allRemoved = gs.length > 0 && gs.every(g => removed.has(grantKey(g)) || isExcl(g)) && gs.some(g => removed.has(grantKey(g)));
-    const allNew = gs.length > 0 && gs.every(isNew);
+    const people = new Set(g.gs.filter(live).map(x => x.person.id)).size;
+    const outCount = new Set(g.gs.filter(isExcl).map(x => x.person.id)).size;
+    const allRemoved = g.gs.length > 0 && g.gs.every(x => removed.has(grantKey(x)) || isExcl(x)) && g.gs.some(x => removed.has(grantKey(x)));
+    const allNew = g.gs.length > 0 && g.gs.every(isNew);
     const bar = allRemoved ? CHANGE.removed.bar : allNew ? CHANGE.added.bar : null;
+    const Icon = g.icon;
     return (
-      <div className="relative flex items-center gap-2 px-4 py-2.5 bg-[#F7F9FC] border-b border-gray-100 cursor-pointer select-none"
-        onClick={() => setCollapsed(p => { const n = new Set(p); n.has(id) ? n.delete(id) : n.add(id); return n; })}>
+      <div className={`relative flex items-center gap-2 py-2.5 border-b border-gray-100 cursor-pointer select-none ${level === 0 ? 'px-4 bg-[#F7F9FC]' : 'pl-4 pr-10 bg-[#FBFCFE]'}`}
+        onClick={() => setCollapsed(p => { const n = new Set(p); n.has(g.id) ? n.delete(g.id) : n.add(g.id); return n; })}>
         {bar && <span className="absolute right-0 top-1.5 bottom-1.5 w-[3px] rounded-l-full" style={{ background: bar }} />}
-        {selMode && <SelBox state={st} onToggle={() => setRowsSelected(rows, st !== 'on')} label={`בחירת ${title}`} />}
+        {selMode && <SelBox state={st} disabled={!rows.length} onToggle={() => setRowsSelected(rows, st !== 'on')} label={`בחירת ${g.title}`} />}
         <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${open ? '' : 'rotate-90'}`} />
-        {tile}
-        <span className={`text-xs font-semibold ${allRemoved ? 'text-gray-400 line-through' : 'text-gray-800'}`}>{title}</span>
-        <span className="text-[11px] text-gray-500">· {count} אנשים</span>
+        {g.via ? <ViaTile kind={g.via.kind} size={level === 0 ? 22 : 20} />
+          : Icon && <span className="w-6 h-6 rounded-[7px] bg-[#EEF4FF] text-[#1B3A6B] flex items-center justify-center"><Icon className="w-3.5 h-3.5" /></span>}
+        <span className={`text-xs font-semibold ${allRemoved ? 'text-gray-400 line-through' : 'text-gray-800'}`}>{g.title}</span>
+        <span className="text-[11px] text-gray-500">· {people} אנשים</span>
         {outCount > 0 && <span className="text-[11px] text-gray-400">· {outCount === 1 ? 'אחד הוסר' : `${outCount} הוסרו`}</span>}
         <span className="flex-1" />
-        {removable && (allRemoved ? (
-          <button type="button" onClick={e => { e.stopPropagation(); restoreGrants(gs); }} title="ביטול הסרה" aria-label="ביטול הסרה"
+        {!selMode && g.removable && (allRemoved ? (
+          <button type="button" onClick={e => { e.stopPropagation(); restoreGrants(g.gs); }} title="ביטול הסרה" aria-label="ביטול הסרה"
             className="p-1 rounded text-gray-400 hover:text-[#1B3A6B] transition-colors"><RotateCcw className="w-3.5 h-3.5" /></button>
         ) : (
-          <button type="button" onClick={e => { e.stopPropagation(); removeGrants(gs.filter(live)); }} title="הסרת כל הקבוצה" aria-label="הסרת כל הקבוצה"
+          <button type="button" onClick={e => { e.stopPropagation(); onRemove ? onRemove(g) : removeGrants(g.gs.filter(live)); }} title="הסרת כל הקבוצה" aria-label="הסרת כל הקבוצה"
             className="p-1 rounded text-gray-400 hover:text-[#1B3A6B] transition-colors"><Trash2 className="w-3.5 h-3.5" /></button>
         ))}
       </div>
     );
   };
 
-  const renderList = () => {
-    if (tabGrants.length === 0) {
-      const P = PERMISSIONS[activeIdx];
-      return (
-        <div className="flex-1 flex flex-col items-center justify-center text-center px-6">
-          <P.Icon className="w-10 h-10 text-gray-200 mb-3" />
-          <p className="text-sm text-gray-500">{q ? 'לא נמצאו תוצאות' : `עדיין אין הרשאות ${P.label}`}</p>
-          {!q && <p className="text-xs text-gray-400 mt-1">לחץ על ״הוספה״ כדי להוסיף אנשים, קבוצות או רשימות</p>}
-        </div>
-      );
-    }
-    if (view === 'flat') {
+  /* removals in "כל ההרשאות" only mark rows as pending ("יוסר"); "אישור" commits */
+  const removeRows = (rows: Row[]) => {
+    removeGrants(rows.filter(r => !(isAll && allView === 'person' && r.person.id === ME.id)).flatMap(r => r.grants.filter(live)));
+    setSelected(new Set()); setSelMode(false);
+  };
+
+  /* ── renderers ── */
+  const EmptyState = ({ text, sub }: { text: string; sub?: string }) => (
+    <div className="flex-1 flex flex-col items-center justify-center text-center px-6 py-16">
+      <Users className="w-10 h-10 text-gray-200 mb-3" />
+      <p className="text-sm text-gray-500">{text}</p>
+      {sub && <p className="text-xs text-gray-400 mt-1">{sub}</p>}
+    </div>
+  );
+
+  const renderAll = () => {
+    if (!allRows.length) return <EmptyState text={q ? 'לא נמצאו תוצאות' : 'עדיין אין הרשאות במסמך'} />;
+    if (allView === 'person') {
+      const cols: Cols = { via: true, roles: true };
       return (
         <div className="flex-1 overflow-y-auto">
-          <HeaderRow showClause={isClauseMode} showVia />
-          {flatRows.map(r => <RowLine key={r.key} row={r} showClause={isClauseMode} showVia />)}
+          <HeaderRow cols={cols} />
+          {(model.flat ?? []).map(r => <RowLine key={r.key} row={r} cols={cols} onRemove={row => removeRows([row])} />)}
         </div>
       );
     }
     return (
       <div className="flex-1 overflow-y-auto">
-        <HeaderRow showClause={view === 'source' && isClauseMode} showVia={view !== 'source'} />
-        {(listGroups ?? []).map(g => (
+        <HeaderRow cols={{}} />
+        {(model.groups ?? []).map(pg => {
+          const clauseCols: Cols = { clause: pg.perm === 3 || pg.perm === 4 };
+          return (
+            <div key={pg.id}>
+              <GroupHeader g={pg} />
+              {!collapsed.has(pg.id) && (pg.sub ?? []).map(sg => (
+                <div key={sg.id}>
+                  <GroupHeader g={sg} level={1} onRemove={g => removeRows(g.rows)} />
+                  {!collapsed.has(sg.id) && sg.rows.map(r => <RowLine key={r.key} row={r} cols={clauseCols} indent onRemove={row => removeRows([row])} />)}
+                </div>
+              ))}
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderType = () => {
+    if (!allRows.length) {
+      const P = PERMISSIONS[activeIdx];
+      return <EmptyState text={q ? 'לא נמצאו תוצאות' : `עדיין אין הרשאות ${P.label}`} sub={q ? undefined : 'לחץ על ״הוספה״ כדי להוסיף אנשים, קבוצות או רשימות'} />;
+    }
+    if (listView === 'flat') {
+      const cols: Cols = { via: true, clause: isClauseMode };
+      return (
+        <div className="flex-1 overflow-y-auto">
+          <HeaderRow cols={cols} />
+          {(model.flat ?? []).map(r => <RowLine key={r.key} row={r} cols={cols} />)}
+        </div>
+      );
+    }
+    return (
+      <div className="flex-1 overflow-y-auto">
+        <HeaderRow cols={{ clause: isClauseMode }} />
+        {(model.groups ?? []).map(g => (
           <div key={g.id}>
-            <GroupHeader id={g.id} title={g.title} tile={g.via ? <ViaTile kind={g.via.kind} size={22} /> : undefined}
-              count={new Set(g.gs.filter(x => !isExcl(x)).map(x => x.person.id)).size} gs={g.gs} removable={g.removable} rows={g.rows} />
-            {!collapsed.has(g.id) && g.rows.map(r => <RowLine key={r.key} row={r} showClause={view === 'source' && isClauseMode} showVia={view !== 'source'} indent />)}
+            <GroupHeader g={g} />
+            {!collapsed.has(g.id) && g.rows.map(r => <RowLine key={r.key} row={r} cols={{ clause: isClauseMode }} indent />)}
           </div>
         ))}
       </div>
     );
   };
 
-  const P = PERMISSIONS[activeIdx] ?? PERMISSIONS[0];
-  const views: { key: 'flat' | 'source' | 'clause'; label: string; Icon: LucideIcon }[] = [
-    { key: 'flat',   label: 'כל האנשים', Icon: List },
-    { key: 'source', label: 'לפי מקור',  Icon: Layers },
-    ...(isClauseMode ? [{ key: 'clause' as const, label: 'לפי סעיף', Icon: FileText }] : []),
-  ];
-  const curPeople = peopleCount(activeIdx);
-  const curClauses = new Set(permGrants(activeIdx).filter(live).map(g => g.clause)).size;
+  /* ── section editors / approvers: tree on the side ── */
+  const clauseGrants = (cid: string) => permGrants(activeIdx).filter(g => g.clause === cid && !isExcl(g));
+  const clausePeople = (cid: string) => new Set(clauseGrants(cid).filter(live).map(g => g.person.id)).size;
+  const toggleClauses = (ids: string[], on: boolean) =>
+    setCheckedClauses(p => on ? [...new Set([...p, ...ids])] : p.filter(x => !ids.includes(x)));
+  const orderedChecked = PERM_CLAUSES.filter(c => checkedClauses.includes(c.id)).map(c => c.id);
+  const roleNoun = activeIdx === 4 ? 'מאשרים' : 'עורכים';
+
+  const ClauseRows = ({ cid, indent }: { cid: string; indent?: boolean }) => {
+    const rows = toRows(clauseGrants(cid).filter(matches), `cl-${cid}#`, true);
+    if (!rows.length) return <div className={`py-3 text-[11.5px] text-gray-400 border-b border-gray-100 ${indent ? 'pr-12' : 'px-5'}`}>{q ? 'לא נמצאו תוצאות בסעיף הזה' : `עדיין אין ${roleNoun} בסעיף הזה`}</div>;
+    if (clauseView === 'source') {
+      return <>{groupByVia(clauseGrants(cid).filter(matches), `cl-${cid}-`, true).map(g => (
+        <div key={g.id}>
+          <GroupHeader g={g} level={1} />
+          {!collapsed.has(g.id) && g.rows.map(r => <RowLine key={r.key} row={r} cols={{}} indent />)}
+        </div>
+      ))}</>;
+    }
+    return <>{rows.map(r => <RowLine key={r.key} row={r} cols={{ via: true }} indent={indent} />)}</>;
+  };
+
+  const renderClauseTab = () => {
+    const focus = PERM_CLAUSES.find(c => c.id === focusClause) ?? PERM_CLAUSES[0];
+    const withPeople = PERM_CLAUSES.filter(c => clausePeople(c.id) > 0).length;
+    return (
+      <div className="flex-1 flex min-h-0">
+        {/* tree */}
+        <div className="w-[330px] flex-shrink-0 border-l border-gray-100 bg-[#FBFCFE] flex flex-col min-h-0">
+          <div className={`flex items-center justify-between gap-2 px-4 py-2.5 border-b text-[11.5px] flex-shrink-0 ${checkedClauses.length ? 'bg-[#F8FAFF] border-[#E3E9F4] text-[#41598a]' : 'border-gray-100 text-gray-500'}`}>
+            {checkedClauses.length ? (
+              <>
+                <span>{checkedClauses.length === 1 ? 'סעיף אחד מסומן' : `${checkedClauses.length} סעיפים מסומנים`}</span>
+                <button type="button" onClick={() => setCheckedClauses([])} className="flex items-center gap-1 font-semibold text-[#1B3A6B] hover:underline"><X className="w-3 h-3" />ניקוי</button>
+              </>
+            ) : (
+              <span className="flex items-center gap-1.5"><ListChecks className="w-3.5 h-3.5 text-[#1B3A6B]/70" />{selMode ? `בחרו ${roleNoun} בטבלה כדי להסיר אותם` : `סמנו כמה סעיפים כדי להוסיף לכולם יחד · ${withPeople} מתוך ${PERM_CLAUSES.length} עם ${roleNoun}`}</span>
+            )}
+          </div>
+          <div className="flex-1 overflow-y-auto py-1.5">
+            {PERM_DOC_STRUCTURE.map(ch => {
+              const ids = PERM_CLAUSES.filter(c => c.chapter === ch.title).map(c => c.id);
+              const n = ids.filter(id => checkedClauses.includes(id)).length;
+              const st = n === 0 ? 'off' : n === ids.length ? 'on' : 'mixed';
+              return (
+                <div key={ch.id}>
+                  <div className="flex items-center gap-2 px-4 pt-3 pb-1 text-xs font-bold text-[#1B3A6B]">
+                    {!selMode && <SelBox state={st} onToggle={() => toggleClauses(ids, st !== 'on')} label={`סימון ${ch.title}`} />}
+                    {ch.title}<span className="flex-1 h-px bg-gray-100" />
+                  </div>
+                  {PERM_CLAUSES.filter(c => c.chapter === ch.title).map(c => {
+                    const cnt = clausePeople(c.id);
+                    const on = checkedClauses.includes(c.id);
+                    const isFocus = !checkedClauses.length && c.id === focus.id;
+                    return (
+                      <div key={c.id} onClick={() => setFocusClause(c.id)}
+                        className={`relative grid items-center gap-2 py-1.5 pl-4 cursor-pointer transition-colors ${on || isFocus ? 'bg-[#EEF4FF]' : 'hover:bg-gray-50'}`}
+                        style={{ gridTemplateColumns: `${selMode ? '' : '16px '}8px 34px 1fr auto`, paddingRight: c.depth ? 36 : 16 }}>
+                        {c.depth === 1 && <span className="absolute top-0 bottom-0 w-px bg-gray-200" style={{ right: 24 }} />}
+                        {!selMode && <SelBox state={on ? 'on' : 'off'} onToggle={() => toggleClauses([c.id], !on)} label={`סימון ${c.label}`} />}
+                        <span className={`w-[7px] h-[7px] rounded-full ${cnt ? 'bg-[#1B3A6B]' : 'bg-gray-300'}`} />
+                        <span className={`text-xs font-bold tabular-nums ${cnt ? 'text-[#1B3A6B]' : 'text-gray-400'}`}>{c.num}</span>
+                        <span className={`text-xs truncate ${cnt ? (c.depth ? 'text-gray-800' : 'font-semibold text-gray-800') : 'text-gray-400'}`}>{c.title}</span>
+                        <span className="text-[11px] text-gray-500 tabular-nums">{cnt || ''}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* people */}
+        <div className="flex-1 flex flex-col min-w-0">
+          {checkedClauses.length ? (
+            <>
+              <div className="px-5 py-3 border-b border-gray-100 flex-shrink-0">
+                <p className="text-sm font-bold text-gray-900">{checkedClauses.length} סעיפים נבחרו
+                  <span className="font-normal text-gray-500 text-xs"> · {orderedChecked.reduce((a, id) => a + clausePeople(id), 0)} {roleNoun} כיום</span></p>
+              </div>
+              <div className="flex-1 overflow-y-auto">
+                <HeaderRow cols={{ via: clauseView === 'flat' }} />
+                {orderedChecked.map(id => {
+                  const c = PERM_CLAUSES.find(x => x.id === id)!;
+                  const gid = `clg-${id}`;
+                  const open = !collapsed.has(gid);
+                  return (
+                    <div key={id}>
+                      <div className="flex items-center gap-2 px-5 py-2.5 bg-[#F7F9FC] border-b border-gray-100 cursor-pointer select-none"
+                        onClick={() => setCollapsed(p => { const n = new Set(p); n.has(gid) ? n.delete(gid) : n.add(gid); return n; })}>
+                        <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform ${open ? '' : 'rotate-90'}`} />
+                        <span className="text-xs font-bold text-[#1B3A6B] tabular-nums">{c.num}</span>
+                        <span className="text-xs font-semibold text-gray-800">{c.title}</span>
+                        <span className="text-[11px] text-gray-400">{c.path}</span>
+                        <span className="text-[11px] text-gray-500">· {clausePeople(id) ? `${clausePeople(id)} ${roleNoun}` : `אין ${roleNoun}`}</span>
+                      </div>
+                      {open && <ClauseRows cid={id} indent />}
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="px-5 py-3 border-b border-gray-100 flex-shrink-0">
+                <p className="text-[11px] text-gray-500">{focus.path}</p>
+                <p className="text-sm font-bold text-gray-900"><span className="text-[#1B3A6B] tabular-nums">{focus.num}</span> {focus.title}
+                  <span className="font-normal text-gray-500 text-xs"> · {clausePeople(focus.id) ? `${clausePeople(focus.id)} ${roleNoun}` : `אין ${roleNoun}`}</span></p>
+              </div>
+              {clauseGrants(focus.id).length ? (
+                <div className="flex-1 overflow-y-auto">
+                  <HeaderRow cols={{ via: clauseView === 'flat' }} />
+                  <ClauseRows cid={focus.id} />
+                </div>
+              ) : (
+                <div className="flex-1 flex flex-col items-center justify-center gap-3 text-center px-6">
+                  <PenLine className="w-9 h-9 text-gray-200" />
+                  <p className="text-sm text-gray-500">אין {roleNoun} לסעיף הזה</p>
+                  <button type="button" onClick={() => setAddOpen(true)}
+                    className="flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold border border-gray-200 text-gray-700 hover:bg-gray-50 transition-colors">
+                    <Plus className="w-3.5 h-3.5" />הוספת {roleNoun} ל־{focus.num}
+                  </button>
+                </div>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  /* ── header actions ── */
+  const P = isAll || isRequests ? null : PERMISSIONS[activeIdx];
+  const headerTitle = isAll ? 'כל ההרשאות במסמך' : P?.label ?? '';
+  const headerDesc = isAll
+    ? (allView === 'person' ? 'כל מי שיש לו הרשאה כלשהי במסמך. הסרה כאן מסירה את האדם מהמסמך כולו.' : 'כל ההרשאות במסמך, מקובצות לפי סוג ואז לפי מקור.')
+    : P?.desc ?? '';
+  const headerCount = isClauseMode
+    ? `${peopleCount(activeIdx)} אנשים · ${PERM_CLAUSES.filter(c => clausePeople(c.id) > 0).length} סעיפים`
+    : `${peopleCount(isAll ? ALL_IDX : activeIdx)} אנשים`;
+  const focusNum = (PERM_CLAUSES.find(c => c.id === focusClause) ?? PERM_CLAUSES[0]).num;
+  const addLabel = isTree ? (checkedClauses.length > 1 ? `הוספה ל־${checkedClauses.length} סעיפים` : `הוספה ל־${checkedClauses[0] ? PERM_CLAUSES.find(c => c.id === checkedClauses[0])!.num : focusNum}`) : 'הוספה';
+  const addClauses = isTree ? (checkedClauses.length ? orderedChecked : [focusClause]) : [];
+
+  const Seg = ({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: { key: string; label: string; Icon: LucideIcon }[] }) => (
+    <div className="inline-flex bg-gray-100 rounded-[10px] p-[3px] gap-0.5">
+      {options.map(o => (
+        <button key={o.key} type="button" onClick={() => onChange(o.key)}
+          className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs whitespace-nowrap transition-colors ${value === o.key ? 'bg-white text-[#1B3A6B] font-semibold shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
+          <o.Icon className="w-3 h-3" />{o.label}
+        </button>
+      ))}
+    </div>
+  );
+
+  const removeSelected = () => {
+    if (isAll) { removeRows(selRows); return; }
+    removeGrants(selRows.flatMap(r => r.grants.filter(live)));
+    setSelected(new Set()); setSelMode(false);
+  };
+
+  const RailItem = ({ idx, Icon, label, count, badge }: { idx: number; Icon: LucideIcon; label: string; count: number; badge?: boolean }) => {
+    const active = idx === activeIdx;
+    return (
+      <button type="button" onClick={() => setActiveIdx(idx)} title={label}
+        className={`flex flex-col items-center gap-1 px-1 py-2 rounded-xl transition-colors ${active ? 'bg-white shadow-sm' : 'hover:bg-white/70'}`}>
+        <span className={`relative w-8 h-8 rounded-[10px] flex items-center justify-center ${active ? 'bg-[#EEF4FF] text-[#1B3A6B]' : 'text-gray-400'}`}>
+          <Icon className="w-4 h-4" />
+          {(count > 0 || !badge) && (
+            <span className={`absolute -top-1.5 -left-2 min-w-[16px] h-4 px-1 rounded-full text-[9.5px] font-bold flex items-center justify-center ${active || badge ? 'bg-[#1B3A6B] text-white' : 'bg-gray-200 text-gray-600'}`}>{count}</span>
+          )}
+        </span>
+        <span className={`text-[10.5px] leading-tight text-center ${active ? 'font-bold text-gray-900' : 'font-medium text-gray-500'}`}>{label}</span>
+      </button>
+    );
+  };
 
   return (<>
     <div className="fixed inset-0 flex items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.45)', zIndex: 99999 }}
       onClick={requestClose}>
       <div className="relative bg-white rounded-3xl shadow-2xl overflow-hidden flex flex-col" dir="rtl"
-        style={{ width: 1200, height: 640, maxWidth: '96vw', maxHeight: '92vh' }}
+        style={{ width: 1200, height: 660, maxWidth: '96vw', maxHeight: '92vh' }}
         onClick={e => e.stopPropagation()}>
         {/* header */}
         <div className="flex items-center justify-between px-6 py-3 border-b border-gray-100 flex-shrink-0">
@@ -1166,31 +1456,13 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
         </div>
 
         <div className="flex flex-1 min-h-0">
-          {/* rail: icon + label + count */}
+          {/* rail */}
           <nav className="w-[96px] flex-shrink-0 border-l border-gray-100 bg-gray-50/60 flex flex-col gap-0.5 p-1.5 overflow-y-auto">
-            {PERMISSIONS.map((perm, i) => {
-              const active = i === activeIdx;
-              const n = peopleCount(i);
-              return (
-                <button key={i} type="button" onClick={() => { setActiveIdx(i); setListQ(''); }} title={perm.label}
-                  className={`flex flex-col items-center gap-1 px-1 py-2.5 rounded-xl transition-colors ${active ? 'bg-white shadow-sm' : 'hover:bg-white/70'}`}>
-                  <span className={`relative w-8 h-8 rounded-[10px] flex items-center justify-center ${active ? 'bg-[#EEF4FF] text-[#1B3A6B]' : 'text-gray-400'}`}>
-                    <perm.Icon className="w-4 h-4" />
-                    <span className={`absolute -top-1.5 -left-2 min-w-[16px] h-4 px-1 rounded-full text-[9.5px] font-bold flex items-center justify-center ${active ? 'bg-[#1B3A6B] text-white' : 'bg-gray-200 text-gray-600'}`}>{n}</span>
-                  </span>
-                  <span className={`text-[10.5px] leading-tight text-center ${active ? 'font-bold text-gray-900' : 'font-medium text-gray-500'}`}>{perm.short}</span>
-                </button>
-              );
-            })}
+            <RailItem idx={ALL_IDX} Icon={LayoutGrid} label="כל ההרשאות" count={peopleCount(ALL_IDX)} />
             <div className="h-px bg-gray-200 mx-3 my-1" />
-            <button type="button" onClick={() => setActiveIdx(REQUESTS_IDX)}
-              className={`flex flex-col items-center gap-1 px-1 py-2.5 rounded-xl transition-colors ${isRequests ? 'bg-white shadow-sm' : 'hover:bg-white/70'}`}>
-              <span className={`relative w-8 h-8 rounded-[10px] flex items-center justify-center ${isRequests ? 'bg-[#EEF4FF] text-[#1B3A6B]' : 'text-gray-400'}`}>
-                <Inbox className="w-4 h-4" />
-                {pendingCount > 0 && <span className="absolute -top-1.5 -left-2 min-w-[16px] h-4 px-1 rounded-full text-[9.5px] font-bold flex items-center justify-center bg-[#1B3A6B] text-white">{pendingCount}</span>}
-              </span>
-              <span className={`text-[10.5px] leading-tight text-center ${isRequests ? 'font-bold text-gray-900' : 'font-medium text-gray-500'}`}>בקשות הרשאה</span>
-            </button>
+            {PERMISSIONS.map((perm, i) => <RailItem key={i} idx={i} Icon={perm.Icon} label={perm.short} count={peopleCount(i)} />)}
+            <div className="h-px bg-gray-200 mx-3 my-1" />
+            <RailItem idx={REQUESTS_IDX} Icon={Inbox} label="בקשות הרשאה" count={pendingCount} badge />
           </nav>
 
           {isRequests ? renderRequestsPanel() : (
@@ -1198,63 +1470,54 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
               {/* list header */}
               <div className="flex items-center justify-between gap-4 px-5 py-3 border-b border-gray-100 bg-gray-50/50 flex-shrink-0">
                 <div className="min-w-0">
-                  <p className="text-sm font-semibold text-gray-900">
-                    {P.label} <span className="font-normal text-gray-500">({curPeople} אנשים{isClauseMode ? ` · ${curClauses} סעיפים` : ''})</span>
-                  </p>
-                  <p className="text-[11px] text-gray-500 mt-0.5 truncate">{P.desc}</p>
+                  <p className="text-sm font-semibold text-gray-900">{headerTitle} <span className="font-normal text-gray-500">({headerCount})</span></p>
+                  <p className="text-[11px] text-gray-500 mt-0.5 truncate">{headerDesc}</p>
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
-                  <div className="inline-flex bg-gray-100 rounded-[10px] p-[3px] gap-0.5">
-                    {views.map(v => (
-                      <button key={v.key} type="button" onClick={() => setView(v.key)}
-                        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs transition-colors ${view === v.key ? 'bg-white text-[#1B3A6B] font-semibold shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}>
-                        <v.Icon className="w-3 h-3" />{v.label}
-                      </button>
-                    ))}
-                  </div>
+                  {isAll && <Seg value={allView} onChange={v => setAllView(v as 'person' | 'perm')} options={[{ key: 'person', label: 'לפי אדם', Icon: List }, { key: 'perm', label: 'לפי הרשאה', Icon: LayoutGrid }]} />}
+                  {isClauseMode && <Seg value={clauseView} onChange={v => setClauseView(v as 'flat' | 'source')} options={[{ key: 'flat', label: 'כל האנשים', Icon: List }, { key: 'source', label: 'לפי מקור', Icon: Layers }]} />}
+                  {isTypeTab && <Seg value={typeView} onChange={v => setTypeView(v as 'flat' | 'source')} options={[{ key: 'flat', label: 'כל האנשים', Icon: List }, { key: 'source', label: 'לפי מקור', Icon: Layers }]} />}
                   <div className="relative">
                     <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
                     <input type="text" value={listQ} onChange={e => setListQ(e.target.value)} placeholder="חיפוש..." dir="rtl"
                       className="w-40 pr-8 pl-2 py-1.5 border border-gray-200 rounded-xl text-xs text-right focus:outline-none focus:border-[#1B3A6B] bg-white transition-colors" />
                   </div>
-                  <div className="relative">
-                    <button type="button" title="ייצוא" aria-label="ייצוא" onClick={() => setExportMenuOpen(o => !o)}
-                      className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"><Download className="w-4 h-4" /></button>
-                    {exportMenuOpen && (
-                      <>
-                        <div className="fixed inset-0 z-30" onClick={() => setExportMenuOpen(false)} />
-                        <div className="absolute top-full left-0 mt-1 z-40 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden min-w-[130px]">
-                          <button type="button" onClick={() => setExportMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-gray-50 transition-colors text-right">
-                            <FileEdit className="w-3.5 h-3.5 text-[#2B579A] flex-shrink-0" /><span className="text-xs font-medium text-gray-700">ייצוא ל-Word</span>
-                          </button>
-                          <div className="h-px bg-gray-100 mx-2" />
-                          <button type="button" onClick={() => setExportMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-gray-50 transition-colors text-right">
-                            <FileText className="w-3.5 h-3.5 text-[#1D6F42] flex-shrink-0" /><span className="text-xs font-medium text-gray-700">ייצוא ל-Excel</span>
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </div>
-                  <button type="button" onClick={() => setSelMode(m => !m)} aria-pressed={selMode}
-                    className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${selMode
-                      ? 'bg-[#EEF4FF] text-[#1B3A6B] hover:bg-[#E2ECFF]'
-                      : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
-                    {selMode ? <X className="w-3.5 h-3.5" /> : <ListChecks className="w-3.5 h-3.5" />}
-                    {selMode ? 'ביטול' : 'בחירה'}
-                  </button>
-                  {selMode ? (() => {
-                    const liveSel = selRows.flatMap(r => r.grants.filter(live));
-                    return (
-                      <button type="button" disabled={liveSel.length === 0}
-                        onClick={() => { removeGrants(liveSel); setSelected(new Set()); }}
-                        className="flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1B3A6B] text-white hover:bg-[#152e54] transition-colors disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed">
-                        <Trash2 className="w-3.5 h-3.5" />הסרה{selRows.length > 0 ? ` (${selRows.length})` : ''}
-                      </button>
-                    );
-                  })() : (
+                  {!isTree && (
+                    <div className="relative">
+                      <button type="button" title="ייצוא" aria-label="ייצוא" onClick={() => setExportMenuOpen(o => !o)}
+                        className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"><Download className="w-4 h-4" /></button>
+                      {exportMenuOpen && (
+                        <>
+                          <div className="fixed inset-0 z-30" onClick={() => setExportMenuOpen(false)} />
+                          <div className="absolute top-full left-0 mt-1 z-40 bg-white rounded-xl shadow-lg border border-gray-100 overflow-hidden min-w-[130px]">
+                            <button type="button" onClick={() => setExportMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-gray-50 transition-colors text-right">
+                              <FileEdit className="w-3.5 h-3.5 text-[#2B579A] flex-shrink-0" /><span className="text-xs font-medium text-gray-700">ייצוא ל-Word</span>
+                            </button>
+                            <div className="h-px bg-gray-100 mx-2" />
+                            <button type="button" onClick={() => setExportMenuOpen(false)} className="w-full flex items-center gap-2.5 px-3 py-2.5 hover:bg-gray-50 transition-colors text-right">
+                              <FileText className="w-3.5 h-3.5 text-[#1D6F42] flex-shrink-0" /><span className="text-xs font-medium text-gray-700">ייצוא ל-Excel</span>
+                            </button>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  )}
+                  {(
+                    <button type="button" onClick={() => setSelMode(m => !m)} aria-pressed={selMode}
+                      className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${selMode ? 'bg-[#EEF4FF] text-[#1B3A6B] hover:bg-[#E2ECFF]' : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
+                      {selMode ? <X className="w-3.5 h-3.5" /> : <ListChecks className="w-3.5 h-3.5" />}
+                      {selMode ? 'ביטול' : 'בחירה'}
+                    </button>
+                  )}
+                  {selMode ? (
+                    <button type="button" disabled={selRows.length === 0} onClick={removeSelected}
+                      className="flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1B3A6B] text-white hover:bg-[#152e54] transition-colors disabled:bg-gray-200 disabled:text-gray-400 disabled:cursor-not-allowed">
+                      <Trash2 className="w-3.5 h-3.5" />הסרה{selRows.length > 0 ? ` (${selRows.length})` : ''}
+                    </button>
+                  ) : !isAll && (
                     <button type="button" onClick={() => setAddOpen(true)}
-                      className="flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1B3A6B] text-white hover:bg-[#152e54] transition-colors">
-                      <Plus className="w-3.5 h-3.5" />הוספה
+                      className="flex items-center gap-1 px-3.5 py-2 rounded-xl text-xs font-semibold bg-[#1B3A6B] text-white hover:bg-[#152e54] transition-colors whitespace-nowrap">
+                      <Plus className="w-3.5 h-3.5" />{addLabel}
                     </button>
                   )}
                 </div>
@@ -1266,8 +1529,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
                   {tabRemoved > 0 && <span className="px-1.5 py-0.5 rounded-md font-semibold" style={{ background: CHANGE.removed.bg, color: CHANGE.removed.fg }}>{tabRemoved} יוסרו</span>}
                 </div>
               )}
-              {renderList()}
-
+              {isAll ? renderAll() : isTree ? renderClauseTab() : renderType()}
             </div>
           )}
         </div>
@@ -1283,10 +1545,11 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
           </div>
         </div>
 
-        {addOpen && !isRequests && (
+        {addOpen && P && (
           <AddPermissionsDialog
             permLabel={P.label}
             clauseMode={isClauseMode}
+            initialClauses={addClauses}
             isGranted={id => permGrants(activeIdx).some(g => g.person.id === id && live(g))}
             onAdd={addFromBasket}
             onClose={() => setAddOpen(false)}
