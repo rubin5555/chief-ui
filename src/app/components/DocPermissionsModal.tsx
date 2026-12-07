@@ -729,6 +729,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   const initialKeys = useRef(new Set(SAVED_GRANTS.map(grantKey))).current;
   const [allView, setAllView]     = useState<'person' | 'perm'>('person');
   const [typeView, setTypeView]   = useState<'flat' | 'source'>('flat');
+  const [clauseView, setClauseView] = useState<'tree' | 'flat' | 'source'>('tree');
   const [listQ, setListQ]         = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [selMode, setSelMode]     = useState(false);
@@ -736,7 +737,6 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   const [addOpen, setAddOpen]     = useState(false);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const [confirmClose, setConfirmClose] = useState(false);
-  const [confirmRemove, setConfirmRemove] = useState<{ title: string; note: string; cta: string; items: { key: string; kind: ViaKind; label: string; sub: string }[]; grants: Grant[] } | null>(null);
   const [focusClause, setFocusClause]   = useState<string>(PERM_CLAUSES[0].id);
   const [checkedClauses, setCheckedClauses] = useState<string[]>([]);
 
@@ -751,6 +751,9 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   const isRequests = activeIdx === REQUESTS_IDX;
   const isClauseMode = activeIdx === 3 || activeIdx === 4;
   const isTypeTab  = activeIdx >= 0 && activeIdx < PERMISSIONS.length && !isClauseMode;
+  const isTree     = isClauseMode && clauseView === 'tree';
+  const isListTab  = isTypeTab || (isClauseMode && !isTree);   // flat / by-source list
+  const listView   = isClauseMode ? clauseView : typeView;
 
   const isExcl = (g: Grant) => !!g.excluded && !unexcluded.has(grantKey(g));   // saved removal, still in effect
   const live   = (g: Grant) => !removed.has(grantKey(g)) && !isExcl(g);
@@ -762,14 +765,14 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
 
   // first clause of the active tab that has people, so the tree opens on something useful
   useEffect(() => {
-    setSelMode(false); setSelected(new Set()); setCheckedClauses([]); setListQ('');
+    setSelMode(false); setSelected(new Set()); setCheckedClauses([]); setListQ(''); setClauseView('tree');
     if (activeIdx === 3 || activeIdx === 4) {
       const withPeople = PERM_CLAUSES.find(c => grants.some(g => g.perm === activeIdx && g.clause === c.id && !isExcl(g)));
       setFocusClause((withPeople ?? PERM_CLAUSES[0]).id);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIdx]);
-  useEffect(() => { setSelected(new Set()); }, [allView, typeView, listQ, selMode]);
+  useEffect(() => { setSelected(new Set()); }, [allView, typeView, clauseView, listQ, selMode]);
 
   /* ── removal: the single place that decides what a removal does ──
      Pending until "אישור". Grants added in this session are dropped outright; saved grants are marked.
@@ -1036,10 +1039,10 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
         return { id: `perm${i}`, title: P.label, icon: P.Icon, gs, rows: sub.flatMap(s => s.rows), removable: false, perm: i, sub };
       }).filter(g => g.gs.length) };
     }
-    if (isTypeTab) {
+    if (isListTab) {
       const gs = permGrants(activeIdx).filter(matches);
-      if (typeView === 'flat') return { flat: toRows(gs.filter(g => !isExcl(g))) };
-      return { groups: groupByVia(gs, 'src-', false) };
+      if (listView === 'flat') return { flat: toRows(gs.filter(g => !isExcl(g))).sort((a, b) => PERM_CLAUSES.findIndex(c => c.id === a.clause) - PERM_CLAUSES.findIndex(c => c.id === b.clause)) };
+      return { groups: groupByVia(gs, 'src-', isClauseMode) };
     }
     return {};
   })();
@@ -1180,40 +1183,10 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     );
   };
 
-  /* ── confirmations (only in "כל ההרשאות") ── */
-  const askRemovePeople = (rows: Row[]) => {
-    const ids = rows.map(r => r.person.id).filter(id => id !== ME.id);
-    if (!ids.length) return;
-    setConfirmRemove({
-      title: ids.length === 1 ? `להסיר את ${rows.find(r => r.person.id === ids[0])!.person.name} מהמסמך?` : `להסיר ${ids.length} אנשים מהמסמך?`,
-      note: 'כל ההרשאות שלהם במסמך יוסרו, מכל המקורות. אם הגיעו דרך קבוצה, הם יוסרו ממנה רק במסמך הזה.',
-      cta: 'הסרה מהמסמך',
-      items: rows.filter(r => r.person.id !== ME.id).map(r => ({ key: r.key, kind: 'direct' as ViaKind, label: r.person.name, sub: r.person.idNumber })),
-      grants: grants.filter(g => ids.includes(g.person.id) && live(g)),
-    });
-  };
-  const askRemovePermItems = (rows: Row[]) => {
-    // whole source groups collapse into one line; the rest are listed per person
-    const items: { key: string; kind: ViaKind; label: string; sub: string }[] = [];
-    const used = new Set<string>();
-    (model.groups ?? []).forEach(pg => (pg.sub ?? []).forEach(sg => {
-      const sr = selectableRows(sg.rows);
-      if (sr.length && sr.every(r => rows.some(x => x.key === r.key)) && sg.removable) {
-        sr.forEach(r => used.add(r.key));
-        items.push({ key: sg.id, kind: sg.via!.kind, label: sg.title, sub: `${new Set(sg.gs.filter(live).map(x => x.person.id)).size} אנשים` });
-      }
-    }));
-    rows.filter(r => !used.has(r.key)).forEach(r => {
-      if (!items.some(i => i.label === r.person.name)) items.push({ key: r.key, kind: 'direct', label: r.person.name, sub: r.person.idNumber });
-    });
-    const gs = rows.flatMap(r => r.grants.filter(live));
-    if (!gs.length) return;
-    setConfirmRemove({ title: 'להסיר את מה שנבחר?', note: 'כל מי שברשימה יוסר מהמסמך כולו ויאבד את כל ההרשאות שלו בו, גם אם יש לו אותן דרך מקור אחר.', cta: 'הסרה', items, grants: gs });
-  };
-  const doConfirmRemove = () => {
-    if (!confirmRemove) return;
-    removeGrants(confirmRemove.grants);
-    setConfirmRemove(null); setSelected(new Set()); setSelMode(false);
+  /* removals in "כל ההרשאות" only mark rows as pending ("יוסר"); "אישור" commits */
+  const removeRows = (rows: Row[]) => {
+    removeGrants(rows.filter(r => !(isAll && allView === 'person' && r.person.id === ME.id)).flatMap(r => r.grants.filter(live)));
+    setSelected(new Set()); setSelMode(false);
   };
 
   /* ── renderers ── */
@@ -1232,7 +1205,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
       return (
         <div className="flex-1 overflow-y-auto">
           <HeaderRow cols={cols} />
-          {(model.flat ?? []).map(r => <RowLine key={r.key} row={r} cols={cols} onRemove={row => askRemovePeople([row])} />)}
+          {(model.flat ?? []).map(r => <RowLine key={r.key} row={r} cols={cols} onRemove={row => removeRows([row])} />)}
         </div>
       );
     }
@@ -1246,8 +1219,8 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
               <GroupHeader g={pg} />
               {!collapsed.has(pg.id) && (pg.sub ?? []).map(sg => (
                 <div key={sg.id}>
-                  <GroupHeader g={sg} level={1} onRemove={g => askRemovePermItems(g.rows)} />
-                  {!collapsed.has(sg.id) && sg.rows.map(r => <RowLine key={r.key} row={r} cols={clauseCols} indent onRemove={row => askRemovePermItems([row])} />)}
+                  <GroupHeader g={sg} level={1} onRemove={g => removeRows(g.rows)} />
+                  {!collapsed.has(sg.id) && sg.rows.map(r => <RowLine key={r.key} row={r} cols={clauseCols} indent onRemove={row => removeRows([row])} />)}
                 </div>
               ))}
             </div>
@@ -1262,8 +1235,8 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
       const P = PERMISSIONS[activeIdx];
       return <EmptyState text={q ? 'לא נמצאו תוצאות' : `עדיין אין הרשאות ${P.label}`} sub={q ? undefined : 'לחץ על ״הוספה״ כדי להוסיף אנשים, קבוצות או רשימות'} />;
     }
-    if (typeView === 'flat') {
-      const cols: Cols = { via: true };
+    if (listView === 'flat') {
+      const cols: Cols = { via: true, clause: isClauseMode };
       return (
         <div className="flex-1 overflow-y-auto">
           <HeaderRow cols={cols} />
@@ -1273,11 +1246,11 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     }
     return (
       <div className="flex-1 overflow-y-auto">
-        <HeaderRow cols={{}} />
+        <HeaderRow cols={{ clause: isClauseMode }} />
         {(model.groups ?? []).map(g => (
           <div key={g.id}>
             <GroupHeader g={g} />
-            {!collapsed.has(g.id) && g.rows.map(r => <RowLine key={r.key} row={r} cols={{}} indent />)}
+            {!collapsed.has(g.id) && g.rows.map(r => <RowLine key={r.key} row={r} cols={{ clause: isClauseMode }} indent />)}
           </div>
         ))}
       </div>
@@ -1418,8 +1391,8 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     ? `${peopleCount(activeIdx)} אנשים · ${PERM_CLAUSES.filter(c => clausePeople(c.id) > 0).length} סעיפים`
     : `${peopleCount(isAll ? ALL_IDX : activeIdx)} אנשים`;
   const focusNum = (PERM_CLAUSES.find(c => c.id === focusClause) ?? PERM_CLAUSES[0]).num;
-  const addLabel = isClauseMode ? (checkedClauses.length > 1 ? `הוספה ל־${checkedClauses.length} סעיפים` : `הוספה ל־${checkedClauses[0] ? PERM_CLAUSES.find(c => c.id === checkedClauses[0])!.num : focusNum}`) : 'הוספה';
-  const addClauses = isClauseMode ? (checkedClauses.length ? orderedChecked : [focusClause]) : [];
+  const addLabel = isTree ? (checkedClauses.length > 1 ? `הוספה ל־${checkedClauses.length} סעיפים` : `הוספה ל־${checkedClauses[0] ? PERM_CLAUSES.find(c => c.id === checkedClauses[0])!.num : focusNum}`) : 'הוספה';
+  const addClauses = isTree ? (checkedClauses.length ? orderedChecked : [focusClause]) : [];
 
   const Seg = ({ value, onChange, options }: { value: string; onChange: (v: string) => void; options: { key: string; label: string; Icon: LucideIcon }[] }) => (
     <div className="inline-flex bg-gray-100 rounded-[10px] p-[3px] gap-0.5">
@@ -1433,7 +1406,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   );
 
   const removeSelected = () => {
-    if (isAll) { allView === 'person' ? askRemovePeople(selRows) : askRemovePermItems(selRows); return; }
+    if (isAll) { removeRows(selRows); return; }
     removeGrants(selRows.flatMap(r => r.grants.filter(live)));
     setSelected(new Set()); setSelMode(false);
   };
@@ -1488,13 +1461,14 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   {isAll && <Seg value={allView} onChange={v => setAllView(v as 'person' | 'perm')} options={[{ key: 'person', label: 'לפי אדם', Icon: List }, { key: 'perm', label: 'לפי הרשאה', Icon: LayoutGrid }]} />}
+                  {isClauseMode && <Seg value={clauseView} onChange={v => setClauseView(v as 'tree' | 'flat' | 'source')} options={[{ key: 'tree', label: 'לפי סעיף', Icon: FileText }, { key: 'flat', label: 'כל האנשים', Icon: List }, { key: 'source', label: 'לפי מקור', Icon: Layers }]} />}
                   {isTypeTab && <Seg value={typeView} onChange={v => setTypeView(v as 'flat' | 'source')} options={[{ key: 'flat', label: 'כל האנשים', Icon: List }, { key: 'source', label: 'לפי מקור', Icon: Layers }]} />}
                   <div className="relative">
                     <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
                     <input type="text" value={listQ} onChange={e => setListQ(e.target.value)} placeholder="חיפוש..." dir="rtl"
                       className="w-40 pr-8 pl-2 py-1.5 border border-gray-200 rounded-xl text-xs text-right focus:outline-none focus:border-[#1B3A6B] bg-white transition-colors" />
                   </div>
-                  {!isClauseMode && (
+                  {!isTree && (
                     <div className="relative">
                       <button type="button" title="ייצוא" aria-label="ייצוא" onClick={() => setExportMenuOpen(o => !o)}
                         className="p-2 rounded-xl hover:bg-gray-100 transition-colors text-gray-400 hover:text-gray-600"><Download className="w-4 h-4" /></button>
@@ -1514,7 +1488,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
                       )}
                     </div>
                   )}
-                  {!isClauseMode && (
+                  {!isTree && (
                     <button type="button" onClick={() => setSelMode(m => !m)} aria-pressed={selMode}
                       className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${selMode ? 'bg-[#EEF4FF] text-[#1B3A6B] hover:bg-[#E2ECFF]' : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
                       {selMode ? <X className="w-3.5 h-3.5" /> : <ListChecks className="w-3.5 h-3.5" />}
@@ -1541,7 +1515,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
                   {tabRemoved > 0 && <span className="px-1.5 py-0.5 rounded-md font-semibold" style={{ background: CHANGE.removed.bg, color: CHANGE.removed.fg }}>{tabRemoved} יוסרו</span>}
                 </div>
               )}
-              {isAll ? renderAll() : isClauseMode ? renderClauseTab() : renderType()}
+              {isAll ? renderAll() : isTree ? renderClauseTab() : renderType()}
             </div>
           )}
         </div>
@@ -1566,30 +1540,6 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
             onAdd={addFromBasket}
             onClose={() => setAddOpen(false)}
           />
-        )}
-
-        {confirmRemove && (
-          <div className="absolute inset-0 bg-gray-900/30 flex items-center justify-center z-[60]" onClick={() => setConfirmRemove(null)}>
-            <div className="bg-white rounded-2xl shadow-2xl p-5 w-[420px] flex flex-col gap-3" onClick={e => e.stopPropagation()}>
-              <p className="font-bold text-gray-900">{confirmRemove.title}</p>
-              <p className="text-sm text-gray-500 leading-relaxed">{confirmRemove.note}</p>
-              <div className="border border-gray-100 rounded-xl max-h-56 overflow-y-auto">
-                {confirmRemove.items.map(it => (
-                  <div key={it.key} className="flex items-center gap-2.5 px-3 py-2 border-b border-gray-50 last:border-0">
-                    <ViaTile kind={it.kind} size={20} />
-                    <span className="flex-1 min-w-0 text-xs font-medium text-gray-800 truncate">{it.label}</span>
-                    <span className="text-[11px] text-gray-400 tabular-nums whitespace-nowrap">{it.sub}</span>
-                  </div>
-                ))}
-              </div>
-              <div className="flex items-center justify-between mt-1">
-                <button type="button" onClick={() => setConfirmRemove(null)} className="px-4 py-2 bg-gray-100 text-gray-600 rounded-xl text-sm font-medium hover:bg-gray-200 transition-colors">ביטול</button>
-                <button type="button" onClick={doConfirmRemove} className="flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-white transition-colors hover:opacity-90" style={{ background: '#A23B3B' }}>
-                  <Trash2 className="w-3.5 h-3.5" />{confirmRemove.cta}
-                </button>
-              </div>
-            </div>
-          </div>
         )}
 
         {confirmClose && (
