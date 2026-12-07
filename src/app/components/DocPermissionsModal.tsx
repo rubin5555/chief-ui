@@ -772,7 +772,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeIdx]);
-  useEffect(() => { setSelected(new Set()); }, [allView, typeView, clauseView, listQ, selMode]);
+  useEffect(() => { setSelected(new Set()); }, [allView, typeView, clauseView, listQ, selMode, focusClause, checkedClauses]);
 
   /* ── removal: the single place that decides what a removal does ──
      Pending until "אישור". Grants added in this session are dropped outright; saved grants are marked.
@@ -1039,6 +1039,12 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
         return { id: `perm${i}`, title: P.label, icon: P.Icon, gs, rows: sub.flatMap(s => s.rows), removable: false, perm: i, sub };
       }).filter(g => g.gs.length) };
     }
+    if (isClauseMode) {
+      const ids = checkedClauses.length ? PERM_CLAUSES.filter(c => checkedClauses.includes(c.id)).map(c => c.id) : [focusClause];
+      const gsOf = (id: string) => permGrants(activeIdx).filter(g => g.clause === id && !isExcl(g) && matches(g));
+      if (clauseView === 'flat') return { flat: ids.flatMap(id => toRows(gsOf(id), `cl-${id}#`, true)) };
+      return { groups: ids.flatMap(id => groupByVia(gsOf(id), `cl-${id}-`, true)) };
+    }
     if (isListTab) {
       const gs = permGrants(activeIdx).filter(matches);
       if (listView === 'flat') return { flat: toRows(gs.filter(g => !isExcl(g))).sort((a, b) => PERM_CLAUSES.findIndex(c => c.id === a.clause) - PERM_CLAUSES.findIndex(c => c.id === b.clause)) };
@@ -1293,7 +1299,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
                 <button type="button" onClick={() => setCheckedClauses([])} className="flex items-center gap-1 font-semibold text-[#1B3A6B] hover:underline"><X className="w-3 h-3" />ניקוי</button>
               </>
             ) : (
-              <span className="flex items-center gap-1.5"><ListChecks className="w-3.5 h-3.5 text-[#1B3A6B]/70" />סמנו כמה סעיפים כדי להוסיף לכולם יחד · {withPeople} מתוך {PERM_CLAUSES.length} עם {roleNoun}</span>
+              <span className="flex items-center gap-1.5"><ListChecks className="w-3.5 h-3.5 text-[#1B3A6B]/70" />{selMode ? `בחרו ${roleNoun} בטבלה כדי להסיר אותם` : `סמנו כמה סעיפים כדי להוסיף לכולם יחד · ${withPeople} מתוך ${PERM_CLAUSES.length} עם ${roleNoun}`}</span>
             )}
           </div>
           <div className="flex-1 overflow-y-auto py-1.5">
@@ -1304,7 +1310,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
               return (
                 <div key={ch.id}>
                   <div className="flex items-center gap-2 px-4 pt-3 pb-1 text-xs font-bold text-[#1B3A6B]">
-                    <SelBox state={st} onToggle={() => toggleClauses(ids, st !== 'on')} label={`סימון ${ch.title}`} />
+                    {!selMode && <SelBox state={st} onToggle={() => toggleClauses(ids, st !== 'on')} label={`סימון ${ch.title}`} />}
                     {ch.title}<span className="flex-1 h-px bg-gray-100" />
                   </div>
                   {PERM_CLAUSES.filter(c => c.chapter === ch.title).map(c => {
@@ -1314,9 +1320,9 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
                     return (
                       <div key={c.id} onClick={() => setFocusClause(c.id)}
                         className={`relative grid items-center gap-2 py-1.5 pl-4 cursor-pointer transition-colors ${on || isFocus ? 'bg-[#EEF4FF]' : 'hover:bg-gray-50'}`}
-                        style={{ gridTemplateColumns: '16px 8px 34px 1fr auto', paddingRight: c.depth ? 36 : 16 }}>
+                        style={{ gridTemplateColumns: `${selMode ? '' : '16px '}8px 34px 1fr auto`, paddingRight: c.depth ? 36 : 16 }}>
                         {c.depth === 1 && <span className="absolute top-0 bottom-0 w-px bg-gray-200" style={{ right: 24 }} />}
-                        <SelBox state={on ? 'on' : 'off'} onToggle={() => toggleClauses([c.id], !on)} label={`סימון ${c.label}`} />
+                        {!selMode && <SelBox state={on ? 'on' : 'off'} onToggle={() => toggleClauses([c.id], !on)} label={`סימון ${c.label}`} />}
                         <span className={`w-[7px] h-[7px] rounded-full ${cnt ? 'bg-[#1B3A6B]' : 'bg-gray-300'}`} />
                         <span className={`text-xs font-bold tabular-nums ${cnt ? 'text-[#1B3A6B]' : 'text-gray-400'}`}>{c.num}</span>
                         <span className={`text-xs truncate ${cnt ? (c.depth ? 'text-gray-800' : 'font-semibold text-gray-800') : 'text-gray-400'}`}>{c.title}</span>
@@ -1496,7 +1502,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
                       )}
                     </div>
                   )}
-                  {!isTree && (
+                  {(
                     <button type="button" onClick={() => setSelMode(m => !m)} aria-pressed={selMode}
                       className={`flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-semibold transition-colors ${selMode ? 'bg-[#EEF4FF] text-[#1B3A6B] hover:bg-[#E2ECFF]' : 'border border-gray-200 bg-white text-gray-700 hover:bg-gray-50'}`}>
                       {selMode ? <X className="w-3.5 h-3.5" /> : <ListChecks className="w-3.5 h-3.5" />}
