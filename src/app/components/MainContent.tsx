@@ -215,6 +215,21 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
   const [folderName, setFolderName] = useState('');
   const [folderDept, setFolderDept] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [lift, setLift] = useState(0);
+
+  const onSearchFocus = () => {
+    // How far the search bar needs to travel to reach the top of the main area
+    if (!searchFocused && mainRef.current && searchRef.current) {
+      const mainTop = mainRef.current.getBoundingClientRect().top;
+      const searchTop = searchRef.current.getBoundingClientRect().top;
+      setLift(Math.max(0, searchTop - mainTop - 48));
+    }
+    setSearchFocused(true);
+  };
 
   const today    = new Date(2026, 7, 5);
   const baseDate = new Date(today);
@@ -246,6 +261,7 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && (!showDrop || results.length === 0)) { inputRef.current?.blur(); return; }
     if (!showDrop || results.length === 0) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, results.length - 1)); }
     if (e.key === 'ArrowUp')   { e.preventDefault(); setActiveIdx(i => Math.max(i - 1, 0)); }
@@ -255,32 +271,34 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
 
   return (
     <>
-    <main className="flex-1 flex flex-col overflow-hidden justify-center" style={{ padding: '36px 40px', paddingTop: 20 }} dir="rtl">
+    <main
+      ref={mainRef}
+      className={`search-stage ${searchFocused ? 'is-search-focused' : ''} relative flex-1 flex flex-col overflow-hidden justify-center`}
+      style={{ padding: '36px 40px', paddingTop: 20, ['--sv-lift' as string]: `${lift}px` }}
+      dir="rtl">
 
       {/* Hero — centered heading + search + create buttons */}
-      <div className="flex flex-col items-center flex-shrink-0 mb-10" ref={containerRef}>
-        <h1 style={{ fontSize: 26, fontWeight: 700, color: '#111827', marginBottom: 6, textAlign: 'center' }}>
+      <div className="sv-hero flex flex-col items-center flex-shrink-0 mb-10" ref={containerRef}>
+        <h1 className="sv-heading" style={{ fontSize: 26, fontWeight: 700, color: '#111827', marginBottom: 6, textAlign: 'center' }}>
           במה תרצה לעבוד היום?
         </h1>
         {/* Search — pill shape */}
-        <div className="relative w-full" style={{ marginBottom: 16, maxWidth: 560 }}>
+        <div ref={searchRef} className="hero-search relative w-full" style={{ marginBottom: 16 }}>
           <input
+            ref={inputRef}
             type="text"
             value={query}
             onChange={e => { setQuery(e.target.value); setShowDrop(true); setActiveIdx(-1); }}
-            onFocus={() => { if (query.trim()) setShowDrop(true); }}
+            onFocus={() => { onSearchFocus(); if (query.trim()) setShowDrop(true); }}
+            onBlur={() => setSearchFocused(false)}
             onKeyDown={onKeyDown}
             placeholder="חיפוש לפי שם מסמך..."
-            className="w-full px-6 py-3 pr-14 focus:outline-none text-right text-sm transition-all"
-            style={{
-              background: 'white',
-              borderRadius: 50,
-              border: '1px solid rgba(27,58,107,0.15)',
-              boxShadow: '0 2px 12px rgba(27,58,107,0.08)',
-            }}
+            className="hero-search-input w-full px-6 py-3 pr-14 focus:outline-none text-right text-sm"
             dir="rtl"
           />
-          <Search className="absolute right-5 top-1/2 -translate-y-1/2 w-5 h-5 pointer-events-none" style={{ color: '#aab0bb' }} />
+          <span className="hero-search-icon absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none">
+            <Search className="w-5 h-5" />
+          </span>
           {showDrop && results.length > 0 && (
             <div className="absolute top-full mt-2 w-full rounded-2xl overflow-hidden z-50"
               style={{ background: 'rgba(255,255,255,0.97)', border: '0.5px solid rgba(0,0,0,0.07)', boxShadow: '0 8px 24px rgba(0,0,0,0.08)' }}>
@@ -300,7 +318,7 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
         </div>
 
         {/* Create buttons — pill with navy + circle */}
-        <div className="flex gap-3">
+        <div className="sv-actions flex gap-3">
           <button onClick={onNewDoc}
             className="flex items-center gap-2"
             style={{ background: 'white', border: 'none', borderRadius: 50, padding: '10px 20px', cursor: 'pointer', boxShadow: '0 3px 14px rgba(27,58,107,0.16)', transition: 'background 0.15s' }}
@@ -322,7 +340,7 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
       </div>
 
       {/* Main layout — two columns side by side */}
-      <div className="flex flex-shrink-0">
+      <div className="sv-rest flex flex-shrink-0">
         <div className="grid grid-cols-2 gap-4 w-full flex-shrink-0">
 
         {/* RIGHT column — "המשך מאיפה שעצרת" */}
@@ -379,7 +397,6 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
 
         </div>
       </div>
-
 
     </main>
 
