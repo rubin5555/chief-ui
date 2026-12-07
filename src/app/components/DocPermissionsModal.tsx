@@ -235,11 +235,11 @@ const VIA_META: Record<ViaKind, { label: string; Icon: LucideIcon; bg: string; f
 };
 const DIRECT_VIA: Via = { kind: 'direct', id: 'direct', label: 'ישיר' };
 
-// Clause labels for section editors / approvers
+// Sections that can have editors / approvers. Only sections themselves:
+// not topics (chapters) and not sub-sections.
 const PERM_CLAUSES: { id: string; num: string; title: string; label: string; chapter: string; path: string; depth: 0 | 1 }[] = PERM_DOC_STRUCTURE.flatMap(ch =>
   ch.sections.flatMap(s => [
     { id: s.id, num: s.num, title: s.title, label: `${s.num}. ${s.title}`, chapter: ch.title, path: ch.title, depth: 0 as const },
-    ...s.subs.map((ss, i) => ({ id: ss.id, num: `${s.num}.${i + 1}`, title: ss.title, label: `${s.num}.${i + 1} ${ss.title}`, chapter: ch.title, path: `${ch.title} › ${s.num}. ${s.title}`, depth: 1 as const })),
   ]));
 const clauseLabel = (id?: string) => PERM_CLAUSES.find(c => c.id === id)?.label ?? '';
 
@@ -281,7 +281,7 @@ const SEED_GRANTS: Grant[] = (() => {
   g.push({ perm: 2, person: P('p1'), via: DIRECT_VIA });
   g.push({ perm: 3, person: P('p2'), via: DIRECT_VIA, clause: 's1' });
   g.push({ perm: 3, person: P('p2'), via: DIRECT_VIA, clause: 's3' });
-  g.push({ perm: 3, person: P('p6'), via: DIRECT_VIA, clause: 'ss21' });
+  g.push({ perm: 3, person: P('p6'), via: DIRECT_VIA, clause: 's2' });
   g.push({ perm: 4, person: P('p1'), via: DIRECT_VIA, clause: 's3' });
   return g;
 })();
@@ -1304,13 +1304,9 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
           </div>
           <div className="flex-1 overflow-y-auto py-1.5">
             {PERM_DOC_STRUCTURE.map(ch => {
-              const ids = PERM_CLAUSES.filter(c => c.chapter === ch.title).map(c => c.id);
-              const n = ids.filter(id => checkedClauses.includes(id)).length;
-              const st = n === 0 ? 'off' : n === ids.length ? 'on' : 'mixed';
               return (
                 <div key={ch.id}>
                   <div className="flex items-center gap-2 px-4 pt-3 pb-1 text-xs font-bold text-[#1B3A6B]">
-                    {!selMode && <SelBox state={st} onToggle={() => toggleClauses(ids, st !== 'on')} label={`סימון ${ch.title}`} />}
                     {ch.title}<span className="flex-1 h-px bg-gray-100" />
                   </div>
                   {PERM_CLAUSES.filter(c => c.chapter === ch.title).map(c => {

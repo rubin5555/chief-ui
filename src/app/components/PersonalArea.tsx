@@ -1899,7 +1899,6 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
   const updTSubContent = (ti: number, si: number, subi: number, v: string) => { setTTopics(p => p.map((t,i) => i!==ti?t:{...t,sections:t.sections.map((s,j) => j!==si?s:{...s,subsections:s.subsections.map((ss,k) => k!==subi?ss:{...ss,content:v})})})); setTemplateDirty(true); };
   const addTAppendix = () => { setTAppendices(p => [...p, {id:`ta-${Date.now()}`,title:'',content:'',permissions:{approvers:[],editors:[]},dynamicFields:[]}]); setTemplateDirty(true); };
   const updTSecPerms = (ti: number, si: number, v: {approvers: PermTag[]; editors: PermTag[]}) => setTTopics(p => p.map((t,i) => i!==ti?t:{...t,sections:t.sections.map((s,j) => j!==si?s:{...s,permissions:v})}));
-  const updTSubPerms = (ti: number, si: number, subi: number, v: {approvers: PermTag[]; editors: PermTag[]}) => setTTopics(p => p.map((t,i) => i!==ti?t:{...t,sections:t.sections.map((s,j) => j!==si?s:{...s,subsections:s.subsections.map((ss,k) => k!==subi?ss:{...ss,permissions:v})})}));
   const updTAppPerms = (ai: number, v: {approvers: PermTag[]; editors: PermTag[]}) => setTAppendices(p => p.map((a,i) => i!==ai?a:{...a,permissions:v}));
   const [tTemplateFields, setTTemplateFields] = useState<DynamicField[]>([]);
   const [showFieldBankPicker, setShowFieldBankPicker] = useState(false);
@@ -2893,8 +2892,6 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                             {sec.subsections.length > 0 && (
                               <div className="pr-4 mt-1 space-y-1">
                                 {sec.subsections.map((sub, subi) => {
-                                  const subHasPerms = sub.permissions.approvers.length > 0 || sub.permissions.editors.length > 0;
-                                  const subPermActive = tPermTarget?.id === sub.id || tPermMenu?.id === sub.id;
                                   return (
                                   <div key={sub.id}>
                                     <div className="flex items-center gap-1 px-2 py-1 bg-white rounded-lg border border-gray-100">
@@ -2903,19 +2900,6 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                                         placeholder="תת סעיף..."
                                         className="flex-1 bg-transparent text-xs text-gray-600 focus:outline-none placeholder-gray-400 text-right min-w-0"
                                         dir="rtl" />
-                                      <button
-                                        onClick={e => openTPermMenu(e, {
-                                          id: sub.id,
-                                          label: `תת סעיף ${heAlpha[subi]}`,
-                                          subtitle: sub.title || undefined,
-                                          permissions: sub.permissions,
-                                          onChangeApprovers: v => updTSubPerms(ti, si, subi, { ...sub.permissions, approvers: v }),
-                                          onChangeEditors:   v => updTSubPerms(ti, si, subi, { ...sub.permissions, editors: v }),
-                                        })}
-                                        title="הרשאות"
-                                        className={`p-0.5 rounded transition-colors flex-shrink-0 ${subPermActive ? 'text-[#1B3A6B] bg-[#EEF4FF]' : subHasPerms ? 'text-[#1B3A6B]' : 'text-gray-300 hover:text-[#1B3A6B] hover:bg-[#EEF4FF]'}`}>
-                                        <User className="w-3 h-3" />
-                                      </button>
                                       <button onClick={() => delTSub(ti, si, subi)} className="p-0.5 rounded text-gray-400 hover:text-[#1B3A6B] hover:bg-[#EEF4FF] transition-colors flex-shrink-0">
                                         <Trash2 className="w-3 h-3" />
                                       </button>
