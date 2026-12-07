@@ -15,8 +15,6 @@ export interface WhatsNewStep {
   title: string;
   desc: string;
   media?: WhatsNewMedia;
-  /** Route the "הראו לי" button opens. Empty = no button. */
-  link?: string;
 }
 
 export interface WhatsNewContent {
@@ -30,14 +28,6 @@ export interface WhatsNewContent {
 
 export const MAX_STEPS = 5;
 export const MAX_DESC = 140;
-
-export const LINK_OPTIONS: Array<{ value: string; label: string }> = [
-  { value: '', label: 'ללא כפתור' },
-  { value: '/', label: 'מסך ראשי' },
-  { value: '/catalog', label: 'קטלוג' },
-  { value: '/edit', label: 'מסך עריכה' },
-  { value: '/personal', label: 'אזור אישי' },
-];
 
 const CONTENT_KEY = 'chief-whats-new';
 const SEEN_KEY = 'chief-whats-new-seen';
@@ -61,9 +51,9 @@ function defaultContent(): WhatsNewContent {
     end: isoLocal(end),
     revision: 'demo-1',
     steps: [
-      { id: 'demo-1', title: 'הפצה חוזרת בלי כפילויות', desc: 'בהפצה של פקודה שכבר הופצה, מחליפים את הגרסה הקיימת אצל הנמענים — במקום שיקבלו עותק נוסף.', link: '/edit' },
-      { id: 'demo-2', title: 'הרשאות לכל סעיף בתבנית', desc: 'קובעים מי מאשר ומי עורך כל סעיף, ישירות מתוך עורך התבניות — בלי לפתוח בקשה נפרדת.', link: '/personal' },
-      { id: 'demo-3', title: 'גרירה ממערכות מקור', desc: 'שדות במסמך מתמלאים בגרירה ממערכות המקור ונשארים מקושרים. אפשר לבטל ולמלא ידנית בכל רגע.', link: '/edit' },
+      { id: 'demo-1', title: 'הפצה חוזרת בלי כפילויות', desc: 'בהפצה של פקודה שכבר הופצה, מחליפים את הגרסה הקיימת אצל הנמענים — במקום שיקבלו עותק נוסף.' },
+      { id: 'demo-2', title: 'הרשאות לכל סעיף בתבנית', desc: 'קובעים מי מאשר ומי עורך כל סעיף, ישירות מתוך עורך התבניות — בלי לפתוח בקשה נפרדת.' },
+      { id: 'demo-3', title: 'גרירה ממערכות מקור', desc: 'שדות במסמך מתמלאים בגרירה ממערכות המקור ונשארים מקושרים. אפשר לבטל ולמלא ידנית בכל רגע.' },
     ],
   };
 }

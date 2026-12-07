@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { X, Check, Sparkles, ArrowLeft } from 'lucide-react';
+import { X, Check, Sparkles } from 'lucide-react';
 import type { WhatsNewContent, WhatsNewStep } from './store';
 
 /** The media area of a step: its image / video, or a calm placeholder when it has none. */
@@ -28,8 +28,6 @@ interface WhatsNewDialogProps {
   content: Pick<WhatsNewContent, 'steps'>;
   /** Called when the user finishes or closes the dialog. */
   onClose: () => void;
-  /** Opens the step's link. Not called in preview. */
-  onNavigate?: (path: string) => void;
   /** Developer preview: shows a banner and never records the view. */
   preview?: boolean;
 }
@@ -39,7 +37,7 @@ interface WhatsNewDialogProps {
  * large image and text of the selected step on the left. Steps get a ✓ once seen.
  * Clicking outside does not close it, to avoid accidental dismissals; X, Esc and "סיום" do.
  */
-export function WhatsNewDialog({ content, onClose, onNavigate, preview = false }: WhatsNewDialogProps) {
+export function WhatsNewDialog({ content, onClose, preview = false }: WhatsNewDialogProps) {
   const steps = content.steps;
   const [sel, setSel] = useState(0);
   const [seen, setSeen] = useState<Set<number>>(() => new Set([0]));
@@ -110,16 +108,8 @@ export function WhatsNewDialog({ content, onClose, onNavigate, preview = false }
               {cur.desc && <p className="text-[15px] leading-relaxed text-gray-700">{cur.desc}</p>}
             </div>
             <div className="flex items-center gap-2.5 px-1 mt-auto">
-              {cur.link && (
-                <button type="button"
-                  onClick={() => { if (preview) return; onClose(); onNavigate?.(cur.link!); }}
-                  className="h-11 px-5 rounded-xl bg-[#1B3A6B] text-white text-sm font-semibold flex items-center gap-2 hover:bg-[#132a4f]">
-                  הראו לי
-                  <ArrowLeft className="w-4 h-4" />
-                </button>
-              )}
               <button type="button" onClick={() => (last ? onClose() : pick(idx + 1))}
-                className="h-11 px-[18px] rounded-xl border border-gray-300 bg-white text-gray-900 text-sm font-semibold hover:bg-gray-50">
+                className="h-11 px-6 rounded-xl bg-[#1B3A6B] text-white text-sm font-semibold hover:bg-[#132a4f]">
                 {last ? 'סיום' : 'הבא'}
               </button>
             </div>

@@ -3,7 +3,7 @@ import { X, Eye, Plus, Trash2, GripVertical, Upload, Sparkles, AlertCircle } fro
 import { DateTimePicker } from '../components/DateTimePicker';
 import { WhatsNewDialog, StepMedia } from './WhatsNewDialog';
 import {
-  loadContent, saveContent, newStepId, MAX_STEPS, MAX_DESC, LINK_OPTIONS,
+  loadContent, saveContent, newStepId, MAX_STEPS, MAX_DESC,
   type WhatsNewStep, type WhatsNewMedia,
 } from './store';
 
@@ -186,13 +186,6 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
                     placeholder="מה זה נותן למשתמש, בשורה-שתיים"
                     className="h-[88px] border border-gray-300 rounded-[10px] px-3 py-2.5 text-sm leading-relaxed text-gray-900 resize-none focus:outline-none focus:border-[#1B3A6B]" />
                   <span className="text-[11px] text-gray-500 self-end">{cur.desc.length} / {MAX_DESC}</span>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="wna-step-link" className="text-xs font-medium text-gray-600">כפתור "הראו לי" מוביל אל (לא חובה)</label>
-                  <select id="wna-step-link" value={cur.link ?? ''} onChange={e => update({ link: e.target.value })}
-                    className="h-[42px] border border-gray-300 rounded-[10px] px-3 text-sm text-gray-900 bg-white focus:outline-none focus:border-[#1B3A6B]">
-                    {LINK_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-                  </select>
                 </div>
               </div>
 

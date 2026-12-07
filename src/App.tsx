@@ -62,7 +62,7 @@ function App() {
   return (
     <>
       {renderScreen()}
-      <WhatsNewHost navigate={navigate} />
+      <WhatsNewHost />
     </>
   );
 

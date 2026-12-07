@@ -6,7 +6,7 @@ import { hasSeen, isInWindow, loadContent, markSeen, onContentChange, type Whats
  * Mounted once at the app root, so the dialog pops on whatever screen the user is on.
  * It shows the current content once per user while "now" is inside its start–end window.
  */
-export function WhatsNewHost({ navigate }: { navigate: (path: string) => void }) {
+export function WhatsNewHost() {
   const [content, setContent] = useState<WhatsNewContent | null>(null);
 
   const check = useCallback(() => {
@@ -29,5 +29,5 @@ export function WhatsNewHost({ navigate }: { navigate: (path: string) => void })
   }, [content]);
 
   if (!content) return null;
-  return <WhatsNewDialog content={content} onClose={close} onNavigate={navigate} />;
+  return <WhatsNewDialog content={content} onClose={close} />;
 }
