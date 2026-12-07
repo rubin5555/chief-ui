@@ -729,7 +729,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   const initialKeys = useRef(new Set(SAVED_GRANTS.map(grantKey))).current;
   const [allView, setAllView]     = useState<'person' | 'perm'>('person');
   const [typeView, setTypeView]   = useState<'flat' | 'source'>('flat');
-  const [clauseView, setClauseView] = useState<'tree' | 'flat' | 'source'>('tree');
+  const [clauseView, setClauseView] = useState<'flat' | 'source'>('flat');
   const [listQ, setListQ]         = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [selMode, setSelMode]     = useState(false);
@@ -751,9 +751,9 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   const isRequests = activeIdx === REQUESTS_IDX;
   const isClauseMode = activeIdx === 3 || activeIdx === 4;
   const isTypeTab  = activeIdx >= 0 && activeIdx < PERMISSIONS.length && !isClauseMode;
-  const isTree     = isClauseMode && clauseView === 'tree';
-  const isListTab  = isTypeTab || (isClauseMode && !isTree);   // flat / by-source list
-  const listView   = isClauseMode ? clauseView : typeView;
+  const isTree     = isClauseMode;                 // section tabs always show the tree
+  const isListTab  = isTypeTab;
+  const listView   = typeView;
 
   const isExcl = (g: Grant) => !!g.excluded && !unexcluded.has(grantKey(g));   // saved removal, still in effect
   const live   = (g: Grant) => !removed.has(grantKey(g)) && !isExcl(g);
@@ -765,7 +765,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
 
   // first clause of the active tab that has people, so the tree opens on something useful
   useEffect(() => {
-    setSelMode(false); setSelected(new Set()); setCheckedClauses([]); setListQ(''); setClauseView('tree');
+    setSelMode(false); setSelected(new Set()); setCheckedClauses([]); setListQ(''); setClauseView('flat');
     if (activeIdx === 3 || activeIdx === 4) {
       const withPeople = PERM_CLAUSES.find(c => grants.some(g => g.perm === activeIdx && g.clause === c.id && !isExcl(g)));
       setFocusClause((withPeople ?? PERM_CLAUSES[0]).id);
@@ -1268,6 +1268,14 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   const ClauseRows = ({ cid, indent }: { cid: string; indent?: boolean }) => {
     const rows = toRows(clauseGrants(cid).filter(matches), `cl-${cid}#`, true);
     if (!rows.length) return <div className={`py-3 text-[11.5px] text-gray-400 border-b border-gray-100 ${indent ? 'pr-12' : 'px-5'}`}>{q ? 'לא נמצאו תוצאות בסעיף הזה' : `עדיין אין ${roleNoun} בסעיף הזה`}</div>;
+    if (clauseView === 'source') {
+      return <>{groupByVia(clauseGrants(cid).filter(matches), `cl-${cid}-`, true).map(g => (
+        <div key={g.id}>
+          <GroupHeader g={g} level={1} />
+          {!collapsed.has(g.id) && g.rows.map(r => <RowLine key={r.key} row={r} cols={{}} indent />)}
+        </div>
+      ))}</>;
+    }
     return <>{rows.map(r => <RowLine key={r.key} row={r} cols={{ via: true }} indent={indent} />)}</>;
   };
 
@@ -1331,7 +1339,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
                   <span className="font-normal text-gray-500 text-xs"> · {orderedChecked.reduce((a, id) => a + clausePeople(id), 0)} {roleNoun} כיום</span></p>
               </div>
               <div className="flex-1 overflow-y-auto">
-                <HeaderRow cols={{ via: true }} />
+                <HeaderRow cols={{ via: clauseView === 'flat' }} />
                 {orderedChecked.map(id => {
                   const c = PERM_CLAUSES.find(x => x.id === id)!;
                   const gid = `clg-${id}`;
@@ -1361,7 +1369,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
               </div>
               {clauseGrants(focus.id).length ? (
                 <div className="flex-1 overflow-y-auto">
-                  <HeaderRow cols={{ via: true }} />
+                  <HeaderRow cols={{ via: clauseView === 'flat' }} />
                   <ClauseRows cid={focus.id} />
                 </div>
               ) : (
@@ -1461,7 +1469,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
                 </div>
                 <div className="flex items-center gap-2 flex-shrink-0">
                   {isAll && <Seg value={allView} onChange={v => setAllView(v as 'person' | 'perm')} options={[{ key: 'person', label: 'לפי אדם', Icon: List }, { key: 'perm', label: 'לפי הרשאה', Icon: LayoutGrid }]} />}
-                  {isClauseMode && <Seg value={clauseView} onChange={v => setClauseView(v as 'tree' | 'flat' | 'source')} options={[{ key: 'tree', label: 'לפי סעיף', Icon: FileText }, { key: 'flat', label: 'כל האנשים', Icon: List }, { key: 'source', label: 'לפי מקור', Icon: Layers }]} />}
+                  {isClauseMode && <Seg value={clauseView} onChange={v => setClauseView(v as 'flat' | 'source')} options={[{ key: 'flat', label: 'כל האנשים', Icon: List }, { key: 'source', label: 'לפי מקור', Icon: Layers }]} />}
                   {isTypeTab && <Seg value={typeView} onChange={v => setTypeView(v as 'flat' | 'source')} options={[{ key: 'flat', label: 'כל האנשים', Icon: List }, { key: 'source', label: 'לפי מקור', Icon: Layers }]} />}
                   <div className="relative">
                     <Search className="absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-gray-400 pointer-events-none" />
