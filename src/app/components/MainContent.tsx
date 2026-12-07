@@ -263,7 +263,7 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
           במה תרצה לעבוד היום?
         </h1>
         {/* Search — pill shape */}
-        <div className="relative w-full" style={{ marginBottom: 16, maxWidth: 560 }}>
+        <div className="hero-search relative w-full" style={{ marginBottom: 16, maxWidth: 560 }}>
           <input
             type="text"
             value={query}
@@ -271,16 +271,12 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
             onFocus={() => { if (query.trim()) setShowDrop(true); }}
             onKeyDown={onKeyDown}
             placeholder="חיפוש לפי שם מסמך..."
-            className="w-full px-6 py-3 pr-14 focus:outline-none text-right text-sm transition-all"
-            style={{
-              background: 'white',
-              borderRadius: 50,
-              border: '1px solid rgba(27,58,107,0.15)',
-              boxShadow: '0 2px 12px rgba(27,58,107,0.08)',
-            }}
+            className="hero-search-input w-full px-6 py-3 pr-14 focus:outline-none text-right text-sm"
             dir="rtl"
           />
-          <Search className="absolute right-5 top-1/2 -translate-y-1/2 w-5 h-5 pointer-events-none" style={{ color: '#aab0bb' }} />
+          <span className="hero-search-icon absolute right-5 top-1/2 -translate-y-1/2 pointer-events-none">
+            <Search className="w-5 h-5" />
+          </span>
           {showDrop && results.length > 0 && (
             <div className="absolute top-full mt-2 w-full rounded-2xl overflow-hidden z-50"
               style={{ background: 'rgba(255,255,255,0.97)', border: '0.5px solid rgba(0,0,0,0.07)', boxShadow: '0 8px 24px rgba(0,0,0,0.08)' }}>
