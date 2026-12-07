@@ -773,10 +773,16 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
 
   /* ── removal: the single place that decides what a removal does ──
      Pending until "אישור". Grants added in this session are dropped outright; saved grants are marked.
+     Removing a person anywhere (one permission, one group, the whole document) removes them from the
+     whole document: every permission, every source. Restoring brings all of it back.
      You cannot remove yourself from "ניהול פקודה".
      (Blacklist rules from the upcoming spec belong here.) */
+  const personGrants = (input: Grant[]) => {
+    const ids = new Set(input.map(g => g.person.id));
+    return grants.filter(g => ids.has(g.person.id));
+  };
   const removeGrants = (input: Grant[]) => {
-    let gs = input.filter(g => !isSelfLocked(g));
+    let gs = personGrants(input).filter(g => !isSelfLocked(g) && (live(g) || (g.excluded && unexcluded.has(grantKey(g)))));
     const back = gs.filter(g => g.excluded && unexcluded.has(grantKey(g))).map(grantKey);
     if (back.length) setUnexcluded(p => { const n = new Set(p); back.forEach(k => n.delete(k)); return n; });
     gs = gs.filter(g => !g.excluded);
@@ -785,14 +791,13 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     const existing = gs.filter(g => !isNew(g)).map(grantKey);
     if (existing.length) setRemoved(p => { const n = new Set(p); existing.forEach(k => n.add(k)); return n; });
   };
-  const restoreGrants = (gs: Grant[]) => {
+  const restoreGrants = (input: Grant[]) => {
+    const gs = personGrants(input).filter(g => removed.has(grantKey(g)) || isExcl(g));
     setRemoved(p => { const n = new Set(p); gs.forEach(g => n.delete(grantKey(g))); return n; });
     const ex = gs.filter(g => g.excluded).map(grantKey);
     if (ex.length) setUnexcluded(p => { const n = new Set(p); ex.forEach(k => n.add(k)); return n; });
   };
   /** remove a person from the whole document (every permission, every source) */
-  const removeFromDocument = (personIds: string[]) =>
-    removeGrants(grants.filter(g => personIds.includes(g.person.id) && live(g)));
 
   const addFromBasket = (items: BasketItem[], clauses: string[]) => {
     const scopes = isClauseMode ? clauses : [undefined];
@@ -1181,7 +1186,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
     if (!ids.length) return;
     setConfirmRemove({
       title: ids.length === 1 ? `להסיר את ${rows.find(r => r.person.id === ids[0])!.person.name} מהמסמך?` : `להסיר ${ids.length} אנשים מהמסמך?`,
-      note: 'כל ההרשאות שלהם במסמך יוסרו. אם הגיעו דרך קבוצה, הם יוסרו ממנה רק במסמך הזה.',
+      note: 'כל ההרשאות שלהם במסמך יוסרו, מכל המקורות. אם הגיעו דרך קבוצה, הם יוסרו ממנה רק במסמך הזה.',
       cta: 'הסרה מהמסמך',
       items: rows.filter(r => r.person.id !== ME.id).map(r => ({ key: r.key, kind: 'direct' as ViaKind, label: r.person.name, sub: r.person.idNumber })),
       grants: grants.filter(g => ids.includes(g.person.id) && live(g)),
@@ -1195,16 +1200,15 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
       const sr = selectableRows(sg.rows);
       if (sr.length && sr.every(r => rows.some(x => x.key === r.key)) && sg.removable) {
         sr.forEach(r => used.add(r.key));
-        items.push({ key: sg.id, kind: sg.via!.kind, label: sg.title, sub: `${new Set(sg.gs.filter(live).map(x => x.person.id)).size} אנשים · מ${PERMISSIONS[pg.perm!].label}` });
+        items.push({ key: sg.id, kind: sg.via!.kind, label: sg.title, sub: `${new Set(sg.gs.filter(live).map(x => x.person.id)).size} אנשים` });
       }
     }));
     rows.filter(r => !used.has(r.key)).forEach(r => {
-      const perm = r.grants[0]?.perm ?? 0;
-      items.push({ key: r.key, kind: r.grants[0]?.via.kind ?? 'direct', label: r.person.name, sub: `מ${PERMISSIONS[perm].label}${r.clause ? ` · ${clauseLabel(r.clause)}` : ''}` });
+      if (!items.some(i => i.label === r.person.name)) items.push({ key: r.key, kind: 'direct', label: r.person.name, sub: r.person.idNumber });
     });
     const gs = rows.flatMap(r => r.grants.filter(live));
     if (!gs.length) return;
-    setConfirmRemove({ title: 'להסיר את מה שנבחר?', note: 'ההסרה היא רק מההרשאה שמופיעה ליד כל פריט.', cta: 'הסרה', items, grants: gs });
+    setConfirmRemove({ title: 'להסיר את מה שנבחר?', note: 'כל מי שברשימה יוסר מהמסמך כולו ויאבד את כל ההרשאות שלו בו, גם אם יש לו אותן דרך מקור אחר.', cta: 'הסרה', items, grants: gs });
   };
   const doConfirmRemove = () => {
     if (!confirmRemove) return;
