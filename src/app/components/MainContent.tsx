@@ -3,14 +3,6 @@ import { useState, useRef, useEffect } from 'react';
 import { NewDocModal } from '../pages/Catalog';
 import { EditDocDetailsModal } from '../pages/Edit';
 
-// Search focus animation variants — temporary picker to compare them
-const SEARCH_VARIANTS = [
-  { id: 1, name: 'הרמה עדינה' },
-  { id: 2, name: 'זרקור' },
-  { id: 3, name: 'קפיצי' },
-  { id: 4, name: 'מסך מלא' },
-] as const;
-
 const ALL_DOCS = [
   { name: 'נהלי עבודה',            organization: 'ארגון א׳',  dept: 'מחלקת משאבי אנוש' },
   { name: 'דוחות שנתיים',          organization: 'ארגון ב׳',  dept: 'מחלקת כספים' },
@@ -228,11 +220,6 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [searchFocused, setSearchFocused] = useState(false);
   const [lift, setLift] = useState(0);
-  const [searchVariant, setSearchVariant] = useState<number>(() => {
-    const v = Number(localStorage.getItem('searchVariant'));
-    return SEARCH_VARIANTS.some(x => x.id === v) ? v : 1;
-  });
-  const chooseVariant = (id: number) => { setSearchVariant(id); localStorage.setItem('searchVariant', String(id)); };
 
   const onSearchFocus = () => {
     // How far the search bar needs to travel to reach the top of the main area
@@ -286,11 +273,9 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
     <>
     <main
       ref={mainRef}
-      className={`search-stage sv-${searchVariant} ${searchFocused ? 'is-search-focused' : ''} relative flex-1 flex flex-col overflow-hidden justify-center`}
+      className={`search-stage ${searchFocused ? 'is-search-focused' : ''} relative flex-1 flex flex-col overflow-hidden justify-center`}
       style={{ padding: '36px 40px', paddingTop: 20, ['--sv-lift' as string]: `${lift}px` }}
       dir="rtl">
-
-      <div className="sv-backdrop" aria-hidden="true" onMouseDown={e => { e.preventDefault(); inputRef.current?.blur(); }} />
 
       {/* Hero — centered heading + search + create buttons */}
       <div className="sv-hero flex flex-col items-center flex-shrink-0 mb-10" ref={containerRef}>
@@ -331,8 +316,6 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
             </div>
           )}
         </div>
-
-        <div className="sv-hint" aria-hidden="true">Esc לסגירה</div>
 
         {/* Create buttons — pill with navy + circle */}
         <div className="sv-actions flex gap-3">
@@ -415,17 +398,6 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
         </div>
       </div>
 
-      {/* Temporary: pick a search focus animation to compare */}
-      <div className="sv-picker" dir="rtl" onMouseDown={e => e.preventDefault()}>
-        <span className="sv-picker-label">אנימציית חיפוש:</span>
-        {SEARCH_VARIANTS.map(v => (
-          <button key={v.id} type="button"
-            className={searchVariant === v.id ? 'is-active' : ''}
-            onClick={() => { chooseVariant(v.id); inputRef.current?.focus(); }}>
-            {v.id}. {v.name}
-          </button>
-        ))}
-      </div>
     </main>
 
     {/* Pencil action picker */}
