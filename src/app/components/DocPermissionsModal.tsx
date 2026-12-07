@@ -1213,7 +1213,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   const doConfirmRemove = () => {
     if (!confirmRemove) return;
     removeGrants(confirmRemove.grants);
-    setConfirmRemove(null); setSelected(new Set());
+    setConfirmRemove(null); setSelected(new Set()); setSelMode(false);
   };
 
   /* ── renderers ── */
@@ -1435,7 +1435,7 @@ export function DocPermissionsModal({ onClose, initialTab = 0, isDistributed = f
   const removeSelected = () => {
     if (isAll) { allView === 'person' ? askRemovePeople(selRows) : askRemovePermItems(selRows); return; }
     removeGrants(selRows.flatMap(r => r.grants.filter(live)));
-    setSelected(new Set());
+    setSelected(new Set()); setSelMode(false);
   };
 
   const RailItem = ({ idx, Icon, label, count, badge }: { idx: number; Icon: LucideIcon; label: string; count: number; badge?: boolean }) => {
