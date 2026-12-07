@@ -3,6 +3,14 @@ import { useState, useRef, useEffect } from 'react';
 import { NewDocModal } from '../pages/Catalog';
 import { EditDocDetailsModal } from '../pages/Edit';
 
+// Search focus animation variants — temporary picker to compare them
+const SEARCH_VARIANTS = [
+  { id: 1, name: 'הרמה עדינה' },
+  { id: 2, name: 'זרקור' },
+  { id: 3, name: 'קפיצי' },
+  { id: 4, name: 'מסך מלא' },
+] as const;
+
 const ALL_DOCS = [
   { name: 'נהלי עבודה',            organization: 'ארגון א׳',  dept: 'מחלקת משאבי אנוש' },
   { name: 'דוחות שנתיים',          organization: 'ארגון ב׳',  dept: 'מחלקת כספים' },
@@ -215,6 +223,26 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
   const [folderName, setFolderName] = useState('');
   const [folderDept, setFolderDept] = useState('');
   const containerRef = useRef<HTMLDivElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
+  const searchRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const [searchFocused, setSearchFocused] = useState(false);
+  const [lift, setLift] = useState(0);
+  const [searchVariant, setSearchVariant] = useState<number>(() => {
+    const v = Number(localStorage.getItem('searchVariant'));
+    return SEARCH_VARIANTS.some(x => x.id === v) ? v : 1;
+  });
+  const chooseVariant = (id: number) => { setSearchVariant(id); localStorage.setItem('searchVariant', String(id)); };
+
+  const onSearchFocus = () => {
+    // How far the search bar needs to travel to reach the top of the main area
+    if (!searchFocused && mainRef.current && searchRef.current) {
+      const mainTop = mainRef.current.getBoundingClientRect().top;
+      const searchTop = searchRef.current.getBoundingClientRect().top;
+      setLift(Math.max(0, searchTop - mainTop - 48));
+    }
+    setSearchFocused(true);
+  };
 
   const today    = new Date(2026, 7, 5);
   const baseDate = new Date(today);
@@ -246,6 +274,7 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
   };
 
   const onKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Escape' && (!showDrop || results.length === 0)) { inputRef.current?.blur(); return; }
     if (!showDrop || results.length === 0) return;
     if (e.key === 'ArrowDown') { e.preventDefault(); setActiveIdx(i => Math.min(i + 1, results.length - 1)); }
     if (e.key === 'ArrowUp')   { e.preventDefault(); setActiveIdx(i => Math.max(i - 1, 0)); }
@@ -255,20 +284,28 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
 
   return (
     <>
-    <main className="flex-1 flex flex-col overflow-hidden justify-center" style={{ padding: '36px 40px', paddingTop: 20 }} dir="rtl">
+    <main
+      ref={mainRef}
+      className={`search-stage sv-${searchVariant} ${searchFocused ? 'is-search-focused' : ''} relative flex-1 flex flex-col overflow-hidden justify-center`}
+      style={{ padding: '36px 40px', paddingTop: 20, ['--sv-lift' as string]: `${lift}px` }}
+      dir="rtl">
+
+      <div className="sv-backdrop" aria-hidden="true" onMouseDown={e => { e.preventDefault(); inputRef.current?.blur(); }} />
 
       {/* Hero — centered heading + search + create buttons */}
-      <div className="flex flex-col items-center flex-shrink-0 mb-10" ref={containerRef}>
-        <h1 style={{ fontSize: 26, fontWeight: 700, color: '#111827', marginBottom: 6, textAlign: 'center' }}>
+      <div className="sv-hero flex flex-col items-center flex-shrink-0 mb-10" ref={containerRef}>
+        <h1 className="sv-heading" style={{ fontSize: 26, fontWeight: 700, color: '#111827', marginBottom: 6, textAlign: 'center' }}>
           במה תרצה לעבוד היום?
         </h1>
         {/* Search — pill shape */}
-        <div className="hero-search relative w-full" style={{ marginBottom: 16, maxWidth: 560 }}>
+        <div ref={searchRef} className="hero-search relative w-full" style={{ marginBottom: 16 }}>
           <input
+            ref={inputRef}
             type="text"
             value={query}
             onChange={e => { setQuery(e.target.value); setShowDrop(true); setActiveIdx(-1); }}
-            onFocus={() => { if (query.trim()) setShowDrop(true); }}
+            onFocus={() => { onSearchFocus(); if (query.trim()) setShowDrop(true); }}
+            onBlur={() => setSearchFocused(false)}
             onKeyDown={onKeyDown}
             placeholder="חיפוש לפי שם מסמך..."
             className="hero-search-input w-full px-6 py-3 pr-14 focus:outline-none text-right text-sm"
@@ -295,8 +332,10 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
           )}
         </div>
 
+        <div className="sv-hint" aria-hidden="true">Esc לסגירה</div>
+
         {/* Create buttons — pill with navy + circle */}
-        <div className="flex gap-3">
+        <div className="sv-actions flex gap-3">
           <button onClick={onNewDoc}
             className="flex items-center gap-2"
             style={{ background: 'white', border: 'none', borderRadius: 50, padding: '10px 20px', cursor: 'pointer', boxShadow: '0 3px 14px rgba(27,58,107,0.16)', transition: 'background 0.15s' }}
@@ -318,7 +357,7 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
       </div>
 
       {/* Main layout — two columns side by side */}
-      <div className="flex flex-shrink-0">
+      <div className="sv-rest flex flex-shrink-0">
         <div className="grid grid-cols-2 gap-4 w-full flex-shrink-0">
 
         {/* RIGHT column — "המשך מאיפה שעצרת" */}
@@ -376,7 +415,17 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
         </div>
       </div>
 
-
+      {/* Temporary: pick a search focus animation to compare */}
+      <div className="sv-picker" dir="rtl" onMouseDown={e => e.preventDefault()}>
+        <span className="sv-picker-label">אנימציית חיפוש:</span>
+        {SEARCH_VARIANTS.map(v => (
+          <button key={v.id} type="button"
+            className={searchVariant === v.id ? 'is-active' : ''}
+            onClick={() => { chooseVariant(v.id); inputRef.current?.focus(); }}>
+            {v.id}. {v.name}
+          </button>
+        ))}
+      </div>
     </main>
 
     {/* Pencil action picker */}
