@@ -26,6 +26,7 @@ Answer as a table: name | value | where you found it. If something is missing, w
 - **React:** 18 או 19. שתיהן נבדקו.
 - **dnd-kit:** שלוש החבילות מותקנות בגרסאות 6.3.1, 10.0.0 ו-3.2.2. אם הן חסרות, עוצרים ומתקינים מה-registry.
 - **"target":** ES2017 ומעלה.
+- **Bundler:** rspack 2.1.1 נבדק. `example/outline.css` מיובא כ-CSS רגיל, אז הפרויקט צריך כבר לטעון קבצי CSS (כמו ששאר המסכים עושים).
 
 ---
 
