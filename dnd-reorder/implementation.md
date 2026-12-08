@@ -2,7 +2,7 @@
 
 **This package is the only way to reorder anything in this project.** It is generic: any data shape, any field names, any number of levels (for example subjects → sections → subsections). Every screen where the user changes an order uses it.
 
-Your job on a screen is mechanical: describe the levels, write one `onMove` that saves, and render the lists. Do not design anything. Do not invent APIs: everything that exists is listed in this file.
+Your job on a screen is mechanical: describe the levels, choose the mode, and render the lists. Do not design anything. Do not invent APIs: everything that exists is listed in this file.
 
 ## The whole API
 
@@ -22,9 +22,9 @@ From `reorder/index.ts`, nothing else:
 | --- | --- | --- |
 | `data` | yes | Your data object as you already have it. Its top-level list is in `data[levels[0].children]`. |
 | `levels` | yes | `[{ type, children }]` from top to bottom. `type` is a name you choose. `children` is the field **on the parent** that holds that level's items. |
-| `onMove(move, lists)` | yes | Save one move. Return a Promise (call your mutation). Throw or reject on failure. `lists.to` / `lists.from` = the target and source lists right after this move. |
-| `onError(error, droppedMoves)` | no | A save failed. Show your error toast here. Nothing else to do. |
-| `onSaved(tree, move)` | no | A move was saved. Use it only if your data is in your own state (see "Local data"). |
+| `onChange(tree, move)` | no | Stateless mode: called with the new tree on every drop and on rollback. Store it in your state. Without it, the package keeps the tree itself. |
+| `onMove(move, lists)` | no | Save one move to the server. Return a Promise (your mutation). Throw or reject on failure. `lists.to` / `lists.from` = the target and source lists right after this move. Without it, nothing is saved. |
+| `onError(error, undoneMoves)` | no | A save failed and its moves were undone. Show your error toast here. Nothing else to do. |
 | `crossParent` | no | `{ [type]: true }` lets that level move to another parent of the same level (a section to another subject). Default: no. |
 | `getId(item)` | no | Default `item.id`. |
 | `getLabel(item)` | no | Name for screen readers. Default `item.title ?? item.name`. |
@@ -45,13 +45,21 @@ From `reorder/index.ts`, nothing else:
 }
 ```
 
+## Choose the mode
+
+| Your situation | Pass | Behaviour |
+| --- | --- | --- |
+| Your data is in your own state (`useState`, store) | `onChange` | Stateless. On every drop you get the new tree and store it. The package keeps nothing. |
+| Your data comes from a query you do not set yourself | no `onChange` | The package keeps the order on top of your data and shows it in `reorder.tree`. New `data` (a refetch) becomes the base again. |
+| The order is saved to the server per move | `onMove` | Works with either of the above. |
+| Nothing is saved yet (a new, unsaved document) | no `onMove` | The order only changes on screen. Save it with the rest of the document. |
+
 ## What happens at runtime (do not re-implement)
 
 1. The user drops an item. The screen shows the new order immediately.
-2. `onMove` runs in the background. Moves are queued and sent one at a time, in the order the user made them. The user can keep dragging.
-3. If an `onMove` fails, the whole queue is dropped and the screen returns to the last order the server accepted. Then `onError` is called.
+2. With `onMove`: saves run in the background, one at a time, in the order the user made them. The user can keep dragging.
+3. If a save fails, that move and every move queued after it are undone, and `onError` is called. Undoing works on top of the current data, so other edits the user made meanwhile (a title, for example) are kept.
 4. A failure that arrives while the user is dragging waits for the drop, and that drop is cancelled too.
-5. When `data` changes (for example after a refetch), it becomes the new saved order. Moves still in the queue are shown on top of it.
 
 The package also owns every drag visual: the handle, the lifted item at full size, the dashed landing slot, keyboard dragging and screen-reader announcements.
 
@@ -118,10 +126,15 @@ const reorder = useReorder({
 
 A complete, compiling version of this screen is in `example/DocumentOutline.tsx`.
 
-### Local data (no server yet)
+### Other modes
 
 ```ts
-const reorder = useReorder({ data: doc, levels: LEVELS, onMove: () => {}, onSaved: tree => setDoc(tree) });
+// Stateless: your state owns the data.
+const [doc, setDoc] = useState(initialDoc);
+const reorder = useReorder({ data: doc, levels: LEVELS, onChange: setDoc, onMove: save, onError: toastError });
+
+// No server yet: the order changes on screen only.
+const reorder = useReorder({ data: doc, levels: LEVELS, onChange: setDoc });
 ```
 
 ## Replacing an existing HTML5 drag implementation
@@ -167,6 +180,7 @@ Use `lists`, never `reorder.tree`: the tree also contains later moves that are s
 | Nothing renders | `parent={reorder.tree}` is missing on the top list, or `levels[0].children` is not the field on your root. |
 | Error "unknown level" | `level` on a `SortableList` is not a `type` in `levels`. |
 | The order changes and then jumps back after a second | `onMove` rejected. Check the request in dev tools. |
+| Stateless mode: the order jumps back on the next render | `onChange` does not store the tree it receives. |
 | The order jumps back only after a refetch | The server did not save it, or saved a different position. Check the mutation's arguments. |
 | An item cannot move to another parent | `crossParent` for that level is not `true`. |
 | The list does not move immediately | You render from your own data instead of `reorder.tree`. |

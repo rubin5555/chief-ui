@@ -187,8 +187,9 @@ export function ReorderScope({ reorder, children }: { reorder: Reorder; children
     const toParentId = lists.get(key)!.parentId;
     const original = lists.get(active.fromListKey)!.ids;
     const oi = original.indexOf(id);
-    if (toParentId === active.fromParentId && afterId === (oi > 0 ? original[oi - 1] : null)) return finish(null);
-    finish({ id: newMoveId(), itemId: id, type: active.type, fromParentId: active.fromParentId, toParentId, afterId, toIndex: i });
+    const fromAfterId = oi > 0 ? original[oi - 1] : null;
+    if (toParentId === active.fromParentId && afterId === fromAfterId) return finish(null);
+    finish({ id: newMoveId(), itemId: id, type: active.type, fromParentId: active.fromParentId, toParentId, afterId, toIndex: i, fromAfterId });
   };
 
   // The lifted copy is the item itself, rendered by the same renderItem, at full size.

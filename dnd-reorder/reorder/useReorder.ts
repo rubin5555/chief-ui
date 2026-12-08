@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { applyMove, childrenOf, type Level, type Move } from './core';
+import { useCallback, useMemo, useRef, useState } from 'react';
+import { applyMove, childrenOf, invertMove, type Level, type Move } from './core';
 import { createMoveQueue } from './queue';
 
 export type ReorderStatus =
@@ -14,14 +14,14 @@ export type ReorderOptions<T> = {
   data: T;
   /** The levels from top to bottom. `children` = the field on the parent that holds that level's items. */
   levels: Level[];
-  /** Save one move (call your mutation and return its Promise). Runs in a queue, one at a time, in order.
-   *  `lists` = the target and source lists right after this move (without later queued moves),
-   *  for servers that want a list's full order. */
-  onMove: (move: Move, lists: MoveLists) => Promise<unknown> | unknown;
-  /** A save failed. The queue was dropped and the view went back to the last saved order. Show your toast here. */
-  onError?: (error: unknown, droppedMoves: Move[]) => void;
-  /** A move was saved. Use it to keep your own state in sync when the server response does not update `data`. */
-  onSaved?: (tree: T, move: Move) => void;
+  /** Stateless mode: called with the new tree on every drop (and on rollback). Store it in your state.
+   *  Without it, the package keeps the tree itself (reorder.tree). */
+  onChange?: (tree: T, move: Move) => void;
+  /** Optional. Save one move (return your mutation's Promise). Runs in a queue, one at a time, in order.
+   *  `lists` = the target and source lists right after this move, for servers that want a full order. */
+  onMove?: (move: Move, lists: MoveLists) => Promise<unknown> | unknown;
+  /** A save failed: the failed move and everything queued after it were undone. Show your toast here. */
+  onError?: (error: unknown, undoneMoves: Move[]) => void;
   /** Per level type: may an item move to another parent of the same level? Default: no. */
   crossParent?: Record<string, boolean>;
   /** Item id. Default: item.id */
@@ -33,81 +33,99 @@ export type ReorderOptions<T> = {
 const defaultId = (x: any) => String(x.id);
 const defaultLabel = (x: any) => String(x?.title ?? x?.name ?? '');
 
-/** The engine: optimistic tree + save queue + rollback. Pass the result to <ReorderScope reorder={...}>. */
+/** Drag-and-drop engine. Pass the result to <ReorderScope reorder={...}> and render from reorder.tree. */
 export function useReorder<T>(opts: ReorderOptions<T>) {
   const optsRef = useRef(opts);
   optsRef.current = opts;
   const getId = opts.getId ?? defaultId;
   const getLabel = opts.getLabel ?? defaultLabel;
+  const stateless = typeof opts.onChange === 'function';
 
-  // `saved` = last order the server accepted. It follows `data` whenever the screen passes new data.
-  const [saved, setSaved] = useState(opts.data);
+  // Without onChange the package holds the order. When the screen passes new data (e.g. a refetch),
+  // it becomes the base again, with moves that are still being saved shown on top of it.
+  const queued = useRef<Move[]>([]);
+  const [own, setOwn] = useState(opts.data);
   const [lastData, setLastData] = useState(opts.data);
-  if (lastData !== opts.data) { setLastData(opts.data); setSaved(opts.data); }
-  const savedRef = useRef(saved);
-  savedRef.current = saved;
+  if (lastData !== opts.data) {
+    setLastData(opts.data);
+    setOwn(queued.current.reduce((t, m) => applyMove(t, m, opts.levels, getId), opts.data));
+  }
+  const ownRef = useRef(own);
+  ownRef.current = own;
 
-  const [pending, setPending] = useState<Move[]>([]);
   const [status, setStatus] = useState<ReorderStatus>({ kind: 'idle' });
+  const tree = stateless ? opts.data : own;
+  const current = () => (typeof optsRef.current.onChange === 'function' ? optsRef.current.data : ownRef.current);
 
-  // What the user sees: the saved order + every move still waiting in the queue.
-  const tree = useMemo(
-    () => pending.reduce((t, m) => applyMove(t, m, opts.levels, getId), saved),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [saved, pending, opts.levels],
-  );
+  // Show a new tree: hand it to the screen (stateless) or keep it (package-held).
+  const show = useCallback((next: T, move: Move) => {
+    const o = optsRef.current;
+    if (typeof o.onChange === 'function') o.onChange(next, move);
+    else { ownRef.current = next; setOwn(next); }
+  }, []);
 
+  // Saving: the order the server accepted, kept only while moves are queued (for the `lists` argument).
+  const savedRef = useRef<T | null>(null);
   const dragging = useRef(false);
   const deferred = useRef<{ moves: Move[]; error: unknown } | null>(null);
 
+  // Undo the failed moves on top of the current data, newest first, so unrelated edits are kept.
   const rollback = useCallback((moves: Move[], error: unknown) => {
-    setPending([]);
+    const { levels, getId: gid = defaultId } = optsRef.current;
+    let t = current();
+    for (const m of [...moves].reverse()) t = applyMove(t, invertMove(m), levels, gid);
+    queued.current = [];
+    savedRef.current = null;
+    if (moves.length) show(t, invertMove(moves[0]));
     setStatus({ kind: 'failed', error });
     optsRef.current.onError?.(error, moves);
-  }, []);
+  }, [show]);
 
   const queue = useRef<ReturnType<typeof createMoveQueue>>();
   queue.current ??= createMoveQueue({
     send: async move => {
       const { levels, getId: gid = defaultId } = optsRef.current;
-      const next = applyMove(savedRef.current, move, levels, gid);
-      await optsRef.current.onMove(move, {
-        to: childrenOf(next, move.type, move.toParentId, levels, gid),
-        from: childrenOf(next, move.type, move.fromParentId, levels, gid),
+      const after = applyMove(savedRef.current ?? current(), move, levels, gid);
+      await optsRef.current.onMove?.(move, {
+        to: childrenOf(after, move.type, move.toParentId, levels, gid),
+        from: childrenOf(after, move.type, move.fromParentId, levels, gid),
       });
-      // Apply on top of the latest saved state: `data` may have changed while we waited.
-      const saved = applyMove(savedRef.current, move, levels, gid);
-      savedRef.current = saved;
-      setSaved(saved);
-      setPending(p => p.slice(1));
-      optsRef.current.onSaved?.(saved, move);
+      savedRef.current = after;
+      queued.current = queued.current.filter(m => m !== move);
     },
     discard: (moves, error) => {
-      // A failure during another drag waits for that drag to end (the list must not jump under the pointer).
+      // A failure during another drag waits for that drop (the list must not jump under the pointer).
       if (dragging.current) { deferred.current = { moves, error }; return; }
       rollback(moves, error);
     },
-    onChange: n => setStatus(s => (n > 0 ? { kind: 'saving', pending: n } : s.kind === 'saving' ? { kind: 'idle' } : s)),
+    onChange: n => {
+      if (n === 0) savedRef.current = null;
+      setStatus(s => (n > 0 ? { kind: 'saving', pending: n } : s.kind === 'saving' ? { kind: 'idle' } : s));
+    },
   });
 
   const beginDrag = useCallback(() => { dragging.current = true; }, []);
+
   const endDrag = useCallback((move: Move | null) => {
     dragging.current = false;
+    const o = optsRef.current;
     if (deferred.current) {
-      // That drop was made on an order that is being rolled back, so it is dropped too.
+      // A save failed during this drag. Its drop was made on an order being undone, so it is not applied.
       const { moves, error } = deferred.current;
       deferred.current = null;
-      rollback(move ? [...moves, move] : moves, error);
+      rollback(moves, error);
       return;
     }
     if (!move) return;
-    setPending(p => [...p, move]);
+    const before = current();
+    show(applyMove(before, move, o.levels, o.getId ?? defaultId), move);
+    if (!o.onMove) return;                                   // no server: done
+    if (queued.current.length === 0) savedRef.current = before;
+    queued.current.push(move);
     queue.current!.push(move);
-  }, [rollback]);
+  }, [rollback, show]);
 
-  useEffect(() => () => { dragging.current = false; }, []);
-
-  return {
+  return useMemo(() => ({
     tree,
     status,
     levels: opts.levels,
@@ -116,7 +134,7 @@ export function useReorder<T>(opts: ReorderOptions<T>) {
     getLabel,
     beginDrag,
     endDrag,
-  };
+  }), [tree, status, opts.levels, opts.crossParent, getId, getLabel, beginDrag, endDrag]);
 }
 
 export type Reorder = ReturnType<typeof useReorder<any>>;

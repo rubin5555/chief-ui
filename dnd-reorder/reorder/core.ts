@@ -11,6 +11,7 @@ export type Move = {
   toParentId: string;
   afterId: string | null;   // null = first in the list
   toIndex: number;          // position in the target list after the move
+  fromAfterId: string | null; // the item's previous neighbour before the move (used to undo it)
 };
 
 export const ROOT_ID = '__root__';
@@ -83,3 +84,8 @@ export function childrenOf(root: unknown, type: string, parentId: string, levels
   walk(root as AnyNode, 0);
   return found ?? [];
 }
+
+/** The move that puts the item back where it was. */
+export const invertMove = (m: Move): Move => ({
+  ...m, id: `${m.id}-undo`, fromParentId: m.toParentId, toParentId: m.fromParentId, afterId: m.fromAfterId, fromAfterId: m.afterId,
+});

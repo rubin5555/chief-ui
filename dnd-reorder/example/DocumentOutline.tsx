@@ -56,7 +56,12 @@ export function DocumentOutline({ doc, saveMove, showErrorToast }: {
   );
 }
 
-/* Data kept in your own state and no server yet (e.g. a new, unsaved document):
+/* Other modes, same JSX:
  *
- *   const reorder = useReorder({ data: doc, levels: LEVELS, onMove: () => {}, onSaved: tree => setDoc(tree) });
+ *   Stateless (your state owns the data):
+ *     const [doc, setDoc] = useState(initialDoc);
+ *     const reorder = useReorder({ data: doc, levels: LEVELS, onChange: setDoc, onMove: save, onError: toast });
+ *
+ *   No server yet (the order changes on screen only):
+ *     const reorder = useReorder({ data: doc, levels: LEVELS, onChange: setDoc });
  */
