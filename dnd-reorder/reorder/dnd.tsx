@@ -1,3 +1,4 @@
+'use no memo'; // React Compiler: leave this file as written (it is tested without compiler rewrites).
 // UI layer: <ReorderScope> and <SortableList>, built on dnd-kit.
 // It owns every drag visual (handle, lifted copy, landing slot, target list) and its own CSS,
 // so a screen only renders its items and places {handle}. Behaviour rules come from useReorder.

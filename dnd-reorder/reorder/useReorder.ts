@@ -1,3 +1,4 @@
+'use no memo'; // React Compiler: leave this file as written (it is tested without compiler rewrites).
 // Engine: holds or hands out the tree, applies drops, saves them in a queue and undoes failed ones.
 // No UI and no dependency besides React. The screen provides data and logic through ReorderOptions.
 import { useCallback, useMemo, useRef, useState } from 'react';
