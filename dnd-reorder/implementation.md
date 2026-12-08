@@ -32,7 +32,7 @@ From `reorder/index.ts`, nothing else:
 | `getLabel(item)` | no | Name for screen readers. Default `item.title ?? item.name`. |
 | `canDrag(item, type)` | no | Your rule: return `false` to lock an item (no handle). Default: every item can be dragged. |
 | `canDrop({ item, type, fromParentId, toParentId })` | no | Your rule: return `false` to refuse that parent. Checked on top of the level and `crossParent` rules. |
-| `labels` | no | Texts for the handle and screen readers. Default: Hebrew. See `reorder/labels.ts`. |
+| `labels` | no | Texts for the handle and screen readers. Default: Hebrew. See `reorder/types/labels.types.ts`. |
 
 `useReorder` returns `reorder` with: `tree` (render from this), `status` (`idle` / `saving` / `failed`), and internals for `ReorderScope`.
 

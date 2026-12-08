@@ -16,11 +16,14 @@ type Section = { id: string; title: string; subsections: Subsection[] };
 type Subject = { id: string; title: string; sections: Section[] };
 type Doc = { id: string; subjects: Subject[] };
 
-export function DocumentOutline({ doc, saveMove, showErrorToast }: {
-  doc: Doc;                                                         // your data, as you already load it
+type DocumentOutlineProps = {
+  /** Your data, as you already load it. */
+  doc: Doc;
   saveMove: (input: { itemId: string; parentId: string; afterId: string | null; index: number }) => Promise<unknown>;
   showErrorToast: (text: string) => void;
-}) {
+};
+
+export const DocumentOutline = ({ doc, saveMove, showErrorToast }: DocumentOutlineProps) => {
   // 2. The engine. It shows every move at once and saves them in the background, one at a time.
   const reorder = useReorder({
     data: doc,
@@ -42,34 +45,34 @@ export function DocumentOutline({ doc, saveMove, showErrorToast }: {
     <ReorderScope reorder={reorder} className="outline">
         <SortableList<Subject> level="subject" parent={reorder.tree} className="outline-subjects"
           renderItem={(subject, { handle }) => {
-            const n1 = subjects.findIndex(s => s.id === subject.id) + 1;
+            const subjectNumber = subjects.findIndex(other => other.id === subject.id) + 1;
             return (
               <section className="outline-subject">
                 <div className="outline-subject-head">
                   {handle}
-                  <span className="outline-num">{n1}</span>
+                  <span className="outline-num">{subjectNumber}</span>
                   <span className="outline-subject-title">{subject.title}</span>
                   <span className="outline-count">{subject.sections.length === 1 ? 'סעיף אחד' : `${subject.sections.length} סעיפים`}</span>
                 </div>
                 <SortableList<Section> level="section" parent={subject} className="outline-sections"
                   empty={<div className="outline-empty">אין סעיפים בנושא</div>}
                   renderItem={(section, { handle }) => {
-                    const n2 = subject.sections.findIndex(s => s.id === section.id) + 1;
+                    const sectionNumber = subject.sections.findIndex(other => other.id === section.id) + 1;
                     return (
                       <div className="outline-section">
                         <div className="outline-section-head">
                           {handle}
-                          <span className="outline-num">{n1}.{n2}</span>
+                          <span className="outline-num">{subjectNumber}.{sectionNumber}</span>
                           <span className="outline-section-title">{section.title}</span>
                         </div>
                         <SortableList<Subsection> level="subsection" parent={section} className="outline-subsections"
-                          renderItem={(sub, { handle }) => {
-                            const n3 = section.subsections.findIndex(x => x.id === sub.id) + 1;
+                          renderItem={(subsection, { handle }) => {
+                            const subsectionNumber = section.subsections.findIndex(other => other.id === subsection.id) + 1;
                             return (
                               <div className="outline-subsection">
                                 {handle}
-                                <span className="outline-num">{n1}.{n2}.{n3}</span>
-                                <span>{sub.title}</span>
+                                <span className="outline-num">{subjectNumber}.{sectionNumber}.{subsectionNumber}</span>
+                                <span>{subsection.title}</span>
                               </div>
                             );
                           }} />
@@ -81,7 +84,7 @@ export function DocumentOutline({ doc, saveMove, showErrorToast }: {
           }} />
     </ReorderScope>
   );
-}
+};
 
 /* Other modes, same JSX:
  *

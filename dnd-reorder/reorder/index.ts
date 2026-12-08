@@ -1,6 +1,12 @@
-// Generic drag-and-drop reordering for any nested data. Use it for every reorderable list in the project.
+// Generic drag-and-drop reordering for any nested data. The only public entry point.
 // See ../README.md (design) and ../implementation.md (how to use it on a screen).
-export { useReorder, type ReorderOptions, type ReorderStatus, type Reorder, type MoveLists, type DropCheck } from './useReorder';
-export { ReorderScope, SortableList, type HandleProps } from './dnd';
-export { ROOT_ID, applyMove, type Level, type Move } from './core';
-export { HEBREW_LABELS, type ReorderLabels } from './labels';
+export { useReorder } from './hooks/useReorder';
+export { ReorderScope } from './components/ReorderScope/ReorderScope';
+export { SortableList } from './components/SortableList/SortableList';
+export { ROOT_ID } from './consts/tree.consts';
+export { HEBREW_LABELS } from './consts/labels.consts';
+export { applyMove } from './utils/tree.utils';
+export type { Level, Move, GetItemId } from './types/tree.types';
+export type { Reorder, ReorderOptions, ReorderStatus, MoveLists, DropCheck } from './types/reorder.types';
+export type { HandleProps } from './types/scope.types';
+export type { ReorderLabels } from './types/labels.types';
