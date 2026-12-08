@@ -11,7 +11,7 @@ From `reorder/index.ts`, nothing else:
 | Name | What it is |
 | --- | --- |
 | `useReorder(options)` | The engine. Returns `reorder`. |
-| `<ReorderScope reorder={reorder}>` | Wraps everything that can be reordered on the screen. One per screen. |
+| `<ReorderScope reorder={reorder} className?>` | Wraps everything that can be reordered on the screen. One per screen. `className` goes on the wrapper and on the lifted card. |
 | `<SortableList level parent renderItem className? empty?>` | The items of one level under one parent. |
 | `ROOT_ID` | The parent id the package uses for the top level. |
 | `applyMove(tree, move, levels, getId)` | Apply a move to a tree yourself (rarely needed). |
@@ -173,7 +173,7 @@ Use `lists`, never `reorder.tree`: the tree also contains later moves that are s
 The product look for these lists is fixed. Copy it exactly, do not redesign it:
 
 1. Copy `example/outline.css` into the project and import it once.
-2. Wrap the screen in `<div className="outline">`.
+2. Put `className="outline"` on `ReorderScope`, not on a wrapper div. The package also puts it on the lifted card, which renders in `<body>`, so the card keeps its design while dragged.
 3. Use exactly the markup and class names of `example/DocumentOutline.tsx`:
 
 | Element | Class | Contents, in this order |
@@ -196,7 +196,7 @@ The product look for these lists is fixed. Copy it exactly, do not redesign it:
 1. **No drag code of your own:** never write drag logic (`draggable`, `onDrop`, `dataTransfer`, manual `splice`), and never add another drag library.
 2. **No drag styling of your own:** no opacity, placeholder, preview or handle CSS. The package owns them so every screen looks the same.
 3. **The package is read-only:** never edit `reorder/`. If something is missing, stop and report it instead of working around it.
-4. **Unique ids:** ids must be unique and stable across the whole screen.
+4. **Stable ids:** ids must be stable, and unique within their level. Section 5 and subsection 5 may coexist.
 5. **Levels stay levels:** an item never changes level. The package enforces this. The server must enforce it too.
 
 ## Check before you finish

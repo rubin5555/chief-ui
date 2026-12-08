@@ -2,6 +2,7 @@
 // It owns every drag visual (handle, lifted copy, landing slot, target list) and its own CSS,
 // so a screen only renders its items and places {handle}. Behaviour rules come from useReorder.
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useDroppable, useSensor, useSensors,
   MeasuringStrategy, type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter,
@@ -18,6 +19,11 @@ const PASS_REACH_PX = 40;
 const DROP_ANIMATION = { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' };
 
 type Item = any;
+// Internally every item is keyed by level + id, so ids only need to be unique within their level
+// (section 5 and subsection 5 may coexist). Moves handed to the screen carry the raw ids.
+const SEP = '\u241F';
+const keyOf = (type: string, id: string) => `${type}${SEP}${id}`;
+const rawOf = (key: string) => key.slice(key.indexOf(SEP) + 1);
 type Render = (item: any, h: HandleProps) => ReactNode;
 type ListInfo = { listKey: string; type: string; parentId: string; ids: string[]; renderItem: Render; owner: object };
 type Active = { id: string; type: string; fromParentId: string; fromListKey: string };
@@ -39,7 +45,7 @@ const InPreview = createContext(false);
 const STYLE_ID = 'rdnd-styles';
 const STYLES = `
 .rdnd-list { display: flex; flex-direction: column; border-radius: 12px; outline: 2px solid transparent; outline-offset: 4px; transition: outline-color .15s; }
-.rdnd-list.rdnd-target { outline-color: color-mix(in srgb, var(--rdnd-accent, #1B3A6B) 22%, transparent); }
+.rdnd-list.rdnd-target { outline-color: rgba(27, 58, 107, .22); outline-color: color-mix(in srgb, var(--rdnd-accent, #1B3A6B) 22%, transparent); }
 .rdnd-handle { flex: none; display: inline-grid; place-items: center; width: 24px; height: 28px; padding: 0; border: 0; border-radius: 6px;
   background: transparent; color: #9CA3AF; cursor: grab; touch-action: none; }
 .rdnd-handle:hover { background: #EEF1F5; color: var(--rdnd-accent, #1B3A6B); }
@@ -48,8 +54,9 @@ const STYLES = `
 .rdnd-handle.rdnd-held { cursor: grabbing; color: var(--rdnd-accent, #1B3A6B); background: #EEF1F5; }
 .rdnd-slot { position: relative; }
 .rdnd-slot > * { visibility: hidden; }
-.rdnd-slot::after { content: ""; position: absolute; inset: 0; border-radius: 12px; border: 2px dashed color-mix(in srgb, var(--rdnd-accent, #1B3A6B) 45%, transparent);
-  background: color-mix(in srgb, var(--rdnd-accent, #1B3A6B) 5%, transparent); }
+.rdnd-slot::after { content: ""; position: absolute; inset: 0; border-radius: 12px;
+  border: 2px dashed rgba(27, 58, 107, .45); border-color: color-mix(in srgb, var(--rdnd-accent, #1B3A6B) 45%, transparent);
+  background: rgba(27, 58, 107, .05); background: color-mix(in srgb, var(--rdnd-accent, #1B3A6B) 5%, transparent); }
 .rdnd-lifted { cursor: grabbing; border-radius: 12px; box-shadow: 0 18px 36px -12px rgba(15, 23, 42, .35), 0 0 0 2px var(--rdnd-accent, #1B3A6B);
 }
 body.rdnd-dragging, body.rdnd-dragging * { cursor: grabbing !important; }
@@ -71,7 +78,12 @@ const Dots = () => (
 );
 
 /** One per screen: owns the drag context, the level rules and every drag visual. */
-export function ReorderScope({ reorder, children }: { reorder: Reorder; children: ReactNode }) {
+export function ReorderScope({ reorder, className, children }: {
+  reorder: Reorder;
+  /** Class for the wrapper. It is also put on the lifted copy (rendered in <body>), so your design applies to both. */
+  className?: string;
+  children: ReactNode;
+}) {
   const { crossParent } = reorder;
   useServiceStyles();
   const lists = useRef(new Map<string, ListInfo>()).current;
@@ -202,13 +214,13 @@ export function ReorderScope({ reorder, children }: { reorder: Reorder; children
     let ids = override[key];
     if (over && over.id !== id && ids.includes(String(over.id))) ids = arrayMove(ids, ids.indexOf(id), ids.indexOf(String(over.id)));
     const i = ids.indexOf(id);
-    const afterId = i > 0 ? ids[i - 1] : null;
+    const afterId = i > 0 ? rawOf(ids[i - 1]) : null;
     const toParentId = lists.get(key)!.parentId;
     const original = lists.get(active.fromListKey)!.ids;
     const oi = original.indexOf(id);
-    const fromAfterId = oi > 0 ? original[oi - 1] : null;
+    const fromAfterId = oi > 0 ? rawOf(original[oi - 1]) : null;
     if (toParentId === active.fromParentId && afterId === fromAfterId) return finish(null);
-    finish({ id: newMoveId(), itemId: id, type: active.type, fromParentId: active.fromParentId, toParentId, afterId, toIndex: i, fromAfterId });
+    finish({ id: newMoveId(), itemId: rawOf(id), type: active.type, fromParentId: active.fromParentId, toParentId, afterId, toIndex: i, fromAfterId });
   };
 
   // The lifted copy is the item itself, rendered by the same renderItem, at full size.
@@ -246,8 +258,12 @@ export function ReorderScope({ reorder, children }: { reorder: Reorder; children
           },
         }}
       >
-        {children}
-        <DragOverlay dropAnimation={DROP_ANIMATION}>{lifted}</DragOverlay>
+        <div className={className}>{children}</div>
+        {/* In <body>, so a transformed ancestor (e.g. a centred modal) cannot misplace it. */}
+        {typeof document !== 'undefined' && createPortal(
+          <div className={className}><DragOverlay dropAnimation={DROP_ANIMATION}>{lifted}</DragOverlay></div>,
+          document.body,
+        )}
       </DndContext>
     </Scope.Provider>
   );
@@ -294,13 +310,13 @@ function LiveList({ type, parentId, items, renderItem, className, empty }: {
   const scope = useContext(Scope)!;
   const { getId, getLabel, canDrag, labels } = scope.reorder;
   const listKey = `${type}:${parentId}`;
-  const baseIds = items.map(getId);
+  const baseIds = items.map(i => keyOf(type, getId(i)));
   // Registered during render so the snapshot taken at drag start is always current.
   // On unmount, remove only our own entry: a list that moved with its parent has already re-registered.
   const owner = useRef({}).current;
   const { lists } = scope;
   lists.set(listKey, { listKey, type, parentId, ids: baseIds, renderItem, owner });
-  items.forEach(i => scope.items.set(getId(i), i));
+  items.forEach(i => scope.items.set(keyOf(type, getId(i)), i));
   useEffect(() => () => { if (lists.get(listKey)?.owner === owner) lists.delete(listKey); }, [lists, listKey, owner]);
 
   const ids = scope.override?.[listKey] ?? baseIds;
@@ -313,7 +329,7 @@ function LiveList({ type, parentId, items, renderItem, className, empty }: {
     <SortableContext id={listKey} items={ids} strategy={verticalListSortingStrategy}>
       <div ref={setNodeRef} className={`rdnd-list ${target ? 'rdnd-target ' : ''}${className ?? ''}`}>
         {shown.map(item => (
-          <Row key={getId(item)} id={getId(item)} label={labels.handle(getLabel(item) || labels.unnamed)} type={type} parentId={parentId}
+          <Row key={getId(item)} id={keyOf(type, getId(item))} label={labels.handle(getLabel(item) || labels.unnamed)} type={type} parentId={parentId}
             listKey={listKey} item={item} renderItem={renderItem} locked={canDrag ? !canDrag(item, type) : false} />
         ))}
         {shown.length === 0 && empty}

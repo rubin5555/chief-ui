@@ -39,8 +39,7 @@ export function DocumentOutline({ doc, saveMove, showErrorToast }: {
   //    Markup and class names follow outline.css (the product design). Numbers are computed from the position.
   const subjects: Subject[] = reorder.tree.subjects;
   return (
-    <div className="outline">
-      <ReorderScope reorder={reorder}>
+    <ReorderScope reorder={reorder} className="outline">
         <SortableList<Subject> level="subject" parent={reorder.tree} className="outline-subjects"
           renderItem={(subject, { handle }) => {
             const n1 = subjects.findIndex(s => s.id === subject.id) + 1;
@@ -80,8 +79,7 @@ export function DocumentOutline({ doc, saveMove, showErrorToast }: {
               </section>
             );
           }} />
-      </ReorderScope>
-    </div>
+    </ReorderScope>
   );
 }
 

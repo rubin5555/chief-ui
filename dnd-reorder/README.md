@@ -2,7 +2,7 @@
 
 A self-contained unit that adds drag-and-drop reordering to any screen. It does not know your data, your server or your design system. The screen supplies the data, the rules and the save call; the package supplies the drag behaviour, the visuals and the save queue.
 
-- **Who reads what:** agents implementing a screen read [`implementation.md`](implementation.md). This file is for the developers who own the package.
+- **Who reads what:** agents implementing a screen read [`implementation.md`](implementation.md). Staged prompts for running a migration with an agent are in [`agent-prompts.md`](agent-prompts.md). This file is for the developers who own the package.
 - **Dependencies:** `react` 18, `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/utilities` 3.2.2. Nothing else: no Apollo, no state library, no app CSS.
 
 ## What it supports
@@ -17,6 +17,9 @@ A self-contained unit that adds drag-and-drop reordering to any screen. It does 
 | State owned by the screen (stateless) | `onChange(tree)`. Without it, the package keeps the tree. |
 | No server yet | Omit `onMove`. |
 | Texts and theming | `labels` (default Hebrew), CSS variable `--rdnd-accent`. |
+| Ids that repeat across levels | Supported. Ids only need to be unique within their level. |
+| Lists inside a transformed container (a modal) | Supported. The lifted card renders in `<body>` and carries `ReorderScope`'s `className`. |
+| Older browsers | `color-mix()` has an rgba fallback, and the code avoids `??=`. |
 
 ### The current product case
 
