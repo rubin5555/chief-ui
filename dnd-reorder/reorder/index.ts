@@ -1,6 +1,4 @@
-// Generic reorder (drag and drop) service. Use it for every reorderable list in the project.
-export { ReorderScope, SortableList, type HandleProps, type ReorderLike } from './dnd';
-export { useApolloReorder, type ListsConfig, type ReorderEvent, type SaveStatus as SaveStatusValue } from './apollo';
-export { useLocalReorder, moveItem } from './local';
-export { SaveStatus } from './SaveStatus';
-export { insertAfter, type Move } from './core';
+// Generic drag-and-drop reordering. Use it for every reorderable list in the project.
+export { useReorder, type ReorderOptions, type ReorderStatus, type Reorder, type MoveLists } from './useReorder';
+export { ReorderScope, SortableList, type HandleProps } from './dnd';
+export { ROOT_ID, type Level, type Move } from './core';

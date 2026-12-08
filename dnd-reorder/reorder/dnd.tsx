@@ -7,14 +7,14 @@ import {
 } from '@dnd-kit/core';
 import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { newMoveId, type Move } from './core';
+import { ROOT_ID, newMoveId, type Move } from './core';
+import type { Reorder } from './useReorder';
 
-type Item = { id: string; title?: string };
+type Item = any;
 type Render = (item: any, h: HandleProps) => ReactNode;
 type ListInfo = { listKey: string; type: string; parentId: string; ids: string[]; renderItem: Render; owner: object };
 type Active = { id: string; type: string; fromParentId: string; fromListKey: string };
 export type HandleProps = { handle: ReactNode; isDragging: boolean };
-export type ReorderLike = { beginDrag: () => void; endDrag: (move: Move | null) => void };
 
 type ScopeApi = {
   lists: Map<string, ListInfo>;
@@ -22,6 +22,7 @@ type ScopeApi = {
   override: Record<string, string[]> | null;
   active: Active | null;
   crossParent: Record<string, boolean>;
+  reorder: Reorder;
 };
 const Scope = createContext<ScopeApi | null>(null);
 /** True inside the lifted copy: nested lists render as plain, non-draggable content. */
@@ -62,11 +63,8 @@ const Dots = () => (
 );
 
 /** One per screen: owns the drag context, the level rules and every drag visual. */
-export function ReorderScope({ reorder, crossParent = {}, children }: {
-  reorder: ReorderLike;
-  crossParent?: Record<string, boolean>;
-  children: ReactNode;
-}) {
+export function ReorderScope({ reorder, children }: { reorder: Reorder; children: ReactNode }) {
+  const { crossParent } = reorder;
   useServiceStyles();
   const lists = useRef(new Map<string, ListInfo>()).current;
   const items = useRef(new Map<string, Item>()).current;
@@ -190,7 +188,7 @@ export function ReorderScope({ reorder, crossParent = {}, children }: {
     const original = lists.get(active.fromListKey)!.ids;
     const oi = original.indexOf(id);
     if (toParentId === active.fromParentId && afterId === (oi > 0 ? original[oi - 1] : null)) return finish(null);
-    finish({ id: newMoveId(), itemId: id, type: active.type, fromParentId: active.fromParentId, toParentId, afterId });
+    finish({ id: newMoveId(), itemId: id, type: active.type, fromParentId: active.fromParentId, toParentId, afterId, toIndex: i });
   };
 
   // The lifted copy is the item itself, rendered by the same renderItem, at full size.
@@ -205,9 +203,9 @@ export function ReorderScope({ reorder, crossParent = {}, children }: {
     );
   })() : null;
 
-  const name = (id: unknown) => items.get(String(id))?.title ?? 'הפריט';
+  const name = (id: unknown) => { const it = items.get(String(id)); return it ? reorder.getLabel(it) || 'הפריט' : 'הפריט'; };
   return (
-    <Scope.Provider value={{ lists, items, override, active, crossParent }}>
+    <Scope.Provider value={{ lists, items, override, active, crossParent, reorder }}>
       <DndContext
         sensors={sensors}
         collisionDetection={collision}
@@ -233,41 +231,48 @@ export function ReorderScope({ reorder, crossParent = {}, children }: {
   );
 }
 
-/** A list of one level under one parent. The feature renders the item and places {handle}. */
-export function SortableList<T extends Item>({ type, parentId, items, renderItem, className, empty }: {
-  type: string;
-  parentId: string;
-  items: T[];
+/** The items of one level under one parent. Pass the level type and the parent object (reorder.tree for the top level). */
+export function SortableList<T = any>({ level, parent, renderItem, className, empty }: {
+  level: string;
+  parent: any;
   renderItem: (item: T, h: HandleProps) => ReactNode;
   className?: string;
   /** What an empty list shows. It stays the same during a drag, so nothing shifts. */
   empty?: ReactNode;
 }) {
+  const scope = useContext(Scope);
+  if (!scope) throw new Error('SortableList must be inside <ReorderScope>');
+  const { reorder } = scope;
+  const def = reorder.levels.find(l => l.type === level);
+  if (!def) throw new Error(`SortableList: unknown level "${level}". Add it to useReorder({ levels }).`);
+  const items: T[] = parent?.[def.children] ?? [];
   const preview = useContext(InPreview);
   if (preview) {
     // Inside the lifted copy: same markup, no drag wiring.
     return (
       <div className={`rdnd-list ${className ?? ''}`}>
-        {items.map(item => <div key={item.id}>{renderItem(item, { handle: <span className="rdnd-handle"><Dots /></span>, isDragging: false })}</div>)}
+        {items.map(item => <div key={reorder.getId(item)}>{renderItem(item, { handle: <span className="rdnd-handle"><Dots /></span>, isDragging: false })}</div>)}
         {items.length === 0 && empty}
       </div>
     );
   }
-  return <LiveList type={type} parentId={parentId} items={items} renderItem={renderItem as Render} className={className} empty={empty} />;
+  const parentId = parent === reorder.tree ? ROOT_ID : reorder.getId(parent);
+  return <LiveList type={level} parentId={parentId} items={items} renderItem={renderItem as Render} className={className} empty={empty} />;
 }
 
 function LiveList({ type, parentId, items, renderItem, className, empty }: {
   type: string; parentId: string; items: Item[]; renderItem: Render; className?: string; empty?: ReactNode;
 }) {
   const scope = useContext(Scope)!;
+  const { getId, getLabel } = scope.reorder;
   const listKey = `${type}:${parentId}`;
-  const baseIds = items.map(i => i.id);
+  const baseIds = items.map(getId);
   // Registered during render so the snapshot taken at drag start is always current.
   // On unmount, remove only our own entry: a list that moved with its parent has already re-registered.
   const owner = useRef({}).current;
   const { lists } = scope;
   lists.set(listKey, { listKey, type, parentId, ids: baseIds, renderItem, owner });
-  items.forEach(i => scope.items.set(i.id, i));
+  items.forEach(i => scope.items.set(getId(i), i));
   useEffect(() => () => { if (lists.get(listKey)?.owner === owner) lists.delete(listKey); }, [lists, listKey, owner]);
 
   const ids = scope.override?.[listKey] ?? baseIds;
@@ -280,7 +285,7 @@ function LiveList({ type, parentId, items, renderItem, className, empty }: {
     <SortableContext id={listKey} items={ids} strategy={verticalListSortingStrategy}>
       <div ref={setNodeRef} className={`rdnd-list ${target ? 'rdnd-target ' : ''}${className ?? ''}`}>
         {shown.map(item => (
-          <Row key={item.id} id={item.id} type={type} parentId={parentId} listKey={listKey} item={item}
+          <Row key={getId(item)} id={getId(item)} label={getLabel(item)} type={type} parentId={parentId} listKey={listKey} item={item}
             renderItem={renderItem} />
         ))}
         {shown.length === 0 && empty}
@@ -289,13 +294,13 @@ function LiveList({ type, parentId, items, renderItem, className, empty }: {
   );
 }
 
-function Row({ id, type, parentId, listKey, item, renderItem }: {
-  id: string; type: string; parentId: string; listKey: string; item: Item; renderItem: Render;
+function Row({ id, label, type, parentId, listKey, item, renderItem }: {
+  id: string; label: string; type: string; parentId: string; listKey: string; item: Item; renderItem: Render;
 }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
     useSortable({ id, data: { kind: 'item', type, parentId, listKey } });
   const handle = (
-    <button type="button" ref={setActivatorNodeRef} className="rdnd-handle" aria-label={`גרור כדי לשנות את הסדר של ${item.title ?? 'הפריט'}`} {...attributes} {...listeners}>
+    <button type="button" ref={setActivatorNodeRef} className="rdnd-handle" aria-label={`גרור כדי לשנות את הסדר של ${label || 'הפריט'}`} {...attributes} {...listeners}>
       <Dots />
     </button>
   );
