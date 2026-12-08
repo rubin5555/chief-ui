@@ -14,7 +14,9 @@ From `reorder/index.ts`, nothing else:
 | `<ReorderScope reorder={reorder}>` | Wraps everything that can be reordered on the screen. One per screen. |
 | `<SortableList level parent renderItem className? empty?>` | The items of one level under one parent. |
 | `ROOT_ID` | The parent id the package uses for the top level. |
-| Types | `Level`, `Move`, `ReorderStatus`, `HandleProps`, `Reorder`, `ReorderOptions` |
+| `applyMove(tree, move, levels, getId)` | Apply a move to a tree yourself (rarely needed). |
+| `HEBREW_LABELS` | The default texts. |
+| Types | `Level`, `Move`, `ReorderStatus`, `HandleProps`, `Reorder`, `ReorderOptions`, `MoveLists`, `DropCheck`, `ReorderLabels` |
 
 ### `useReorder` options
 
@@ -28,6 +30,9 @@ From `reorder/index.ts`, nothing else:
 | `crossParent` | no | `{ [type]: true }` lets that level move to another parent of the same level (a section to another subject). Default: no. |
 | `getId(item)` | no | Default `item.id`. |
 | `getLabel(item)` | no | Name for screen readers. Default `item.title ?? item.name`. |
+| `canDrag(item, type)` | no | Your rule: return `false` to lock an item (no handle). Default: every item can be dragged. |
+| `canDrop({ item, type, fromParentId, toParentId })` | no | Your rule: return `false` to refuse that parent. Checked on top of the level and `crossParent` rules. |
+| `labels` | no | Texts for the handle and screen readers. Default: Hebrew. See `reorder/labels.ts`. |
 
 `useReorder` returns `reorder` with: `tree` (render from this), `status` (`idle` / `saving` / `failed`), and internals for `ReorderScope`.
 
@@ -64,6 +69,14 @@ From `reorder/index.ts`, nothing else:
 The package also owns every drag visual: the handle, the lifted item at full size, the dashed landing slot, keyboard dragging and screen-reader announcements.
 
 ## Steps for a screen
+
+### The current product case
+
+Three levels. Subsections move between sections, sections move between subjects, and subjects only reorder among themselves. That is exactly:
+
+```ts
+crossParent: { section: true, subsection: true }   // 'subject' is not listed: it stays in the root list
+```
 
 ### 1. Levels
 

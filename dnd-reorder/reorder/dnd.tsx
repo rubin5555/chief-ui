@@ -1,6 +1,7 @@
-// The reorder service's UI layer. It owns every drag visual (handle, lifted copy, landing slot,
-// target lists) so a feature only renders its item once and places {handle}. No app CSS needed.
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+// UI layer: <ReorderScope> and <SortableList>, built on dnd-kit.
+// It owns every drag visual (handle, lifted copy, landing slot, target list) and its own CSS,
+// so a screen only renders its items and places {handle}. Behaviour rules come from useReorder.
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   DndContext, DragOverlay, KeyboardSensor, PointerSensor, closestCenter, pointerWithin, useDroppable, useSensor, useSensors,
   MeasuringStrategy, type CollisionDetection, type DragEndEvent, type DragOverEvent, type DragStartEvent, type KeyboardCoordinateGetter,
@@ -9,6 +10,12 @@ import { SortableContext, arrayMove, useSortable, verticalListSortingStrategy } 
 import { CSS } from '@dnd-kit/utilities';
 import { ROOT_ID, newMoveId, type Move } from './core';
 import type { Reorder } from './useReorder';
+
+/** Pointer must move this far before a drag starts, so a click on the handle stays a click. */
+const ACTIVATION_DISTANCE_PX = 5;
+/** Within a list, an item passes a neighbour when its leading edge reaches the neighbour's middle, or this far into a tall one. */
+const PASS_REACH_PX = 40;
+const DROP_ANIMATION = { duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' };
 
 type Item = any;
 type Render = (item: any, h: HandleProps) => ReactNode;
@@ -37,6 +44,7 @@ const STYLES = `
   background: transparent; color: #9CA3AF; cursor: grab; touch-action: none; }
 .rdnd-handle:hover { background: #EEF1F5; color: var(--rdnd-accent, #1B3A6B); }
 .rdnd-handle:focus-visible { outline: 2px solid #3B82F6; outline-offset: 1px; }
+.rdnd-handle.rdnd-locked { cursor: default; background: transparent; }
 .rdnd-handle.rdnd-held { cursor: grabbing; color: var(--rdnd-accent, #1B3A6B); background: #EEF1F5; }
 .rdnd-slot { position: relative; }
 .rdnd-slot > * { visibility: hidden; }
@@ -78,11 +86,21 @@ export function ReorderScope({ reorder, children }: { reorder: Reorder; children
   const activeRef = useRef(active);
   activeRef.current = active;
 
-  // A target must be the dragged item's level; without crossParent, only its own list.
+  // A target must be the dragged item's level; without crossParent, only its own list; and the screen's canDrop must agree.
   // A list is a target only while it is empty (otherwise its items are).
+  const dropRule = useRef(new Map<string, boolean>()); // canDrop answers, cached per parent for one drag
+  const allowedParent = (a: Active, parentId: string) => {
+    if (parentId === a.fromParentId) return true;
+    if (!crossParent[a.type]) return false;
+    if (!reorder.canDrop) return true;
+    if (!dropRule.current.has(parentId)) {
+      dropRule.current.set(parentId, reorder.canDrop({ item: items.get(a.id), type: a.type, fromParentId: a.fromParentId, toParentId: parentId }));
+    }
+    return dropRule.current.get(parentId)!;
+  };
   const isTarget = (d: { kind: string; type: string; parentId: string; listKey: string } | undefined, a: Active, ov: Record<string, string[]>) => {
     if (!d || d.type !== a.type) return false;
-    if (!crossParent[a.type] && d.parentId !== a.fromParentId) return false;
+    if (!allowedParent(a, d.parentId)) return false;
     if (d.kind === 'list') { const ids = ov[d.listKey] ?? []; return ids.length === 0 || (ids.length === 1 && ids[0] === a.id); }
     return true;
   };
@@ -114,13 +132,13 @@ export function ReorderScope({ reorder, children }: { reorder: Reorder; children
     const down = moving.top > home.top;
     const passed = siblings.filter(c => {
       const r = rectOf(c.id)!;
-      const reach = Math.min(r.height / 2, 40);
+      const reach = Math.min(r.height / 2, PASS_REACH_PX);
       return down ? r.top > home.top && moving.top + moving.height > r.top + reach
                   : r.top < home.top && moving.top < r.top + r.height - reach;
     }).sort((x, y) => (down ? rectOf(y.id)!.top - rectOf(x.id)!.top : rectOf(x.id)!.top - rectOf(y.id)!.top));
     const over = passed[0] ?? targets.find(c => c.id === a.id);
     return over ? [{ id: over.id, data: { droppableContainer: over, value: 0 } }] : [];
-  }, [crossParent]);
+  }, [crossParent, reorder.canDrop]);
 
   // Keyboard: Up/Down jump to the previous/next target of the same level, across parents when allowed.
   const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
@@ -141,7 +159,7 @@ export function ReorderScope({ reorder, children }: { reorder: Reorder; children
     return next ? { x: rect.left, y: next.top + next.height / 2 - rect.height / 2 } : undefined;
   };
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(PointerSensor, { activationConstraint: { distance: ACTIVATION_DISTANCE_PX } }),
     useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
 
@@ -150,6 +168,7 @@ export function ReorderScope({ reorder, children }: { reorder: Reorder; children
     const snapshot: Record<string, string[]> = {};
     lists.forEach(l => { if (l.type === d.type) snapshot[l.listKey] = [...l.ids]; });
     setOverride(snapshot);
+    dropRule.current.clear();
     setActive({ id: String(a.id), type: d.type, fromParentId: d.parentId, fromListKey: d.listKey });
     document.body.classList.add('rdnd-dragging');
     reorder.beginDrag();
@@ -204,9 +223,11 @@ export function ReorderScope({ reorder, children }: { reorder: Reorder; children
     );
   })() : null;
 
-  const name = (id: unknown) => { const it = items.get(String(id)); return it ? reorder.getLabel(it) || 'הפריט' : 'הפריט'; };
+  const { labels } = reorder;
+  const name = (id: unknown) => { const it = items.get(String(id)); return (it && reorder.getLabel(it)) || labels.unnamed; };
+  const scope = useMemo(() => ({ lists, items, override, active, crossParent, reorder }), [lists, items, override, active, crossParent, reorder]);
   return (
-    <Scope.Provider value={{ lists, items, override, active, crossParent, reorder }}>
+    <Scope.Provider value={scope}>
       <DndContext
         sensors={sensors}
         collisionDetection={collision}
@@ -216,27 +237,33 @@ export function ReorderScope({ reorder, children }: { reorder: Reorder; children
         onDragEnd={onDragEnd}
         onDragCancel={() => finish(null)}
         accessibility={{
-          screenReaderInstructions: { draggable: 'כדי להרים פריט לחץ רווח. חיצים מזיזים, רווח מניח, Escape מבטל.' },
+          screenReaderInstructions: { draggable: labels.instructions },
           announcements: {
-            onDragStart: ({ active: a }) => `הורם: ${name(a.id)}`,
-            onDragOver: ({ active: a, over }) => (over ? `${name(a.id)} מעל ${name(over.id)}` : `${name(a.id)} מחוץ לאזור`),
-            onDragEnd: ({ active: a }) => `הונח: ${name(a.id)}`,
-            onDragCancel: ({ active: a }) => `ההזזה בוטלה. ${name(a.id)} חזר למקומו`,
+            onDragStart: ({ active: a }) => labels.lifted(name(a.id)),
+            onDragOver: ({ active: a, over }) => (over ? labels.over(name(a.id), name(over.id)) : labels.outside(name(a.id))),
+            onDragEnd: ({ active: a }) => labels.dropped(name(a.id)),
+            onDragCancel: ({ active: a }) => labels.cancelled(name(a.id)),
           },
         }}
       >
         {children}
-        <DragOverlay dropAnimation={{ duration: 180, easing: 'cubic-bezier(.2,.8,.2,1)' }}>{lifted}</DragOverlay>
+        <DragOverlay dropAnimation={DROP_ANIMATION}>{lifted}</DragOverlay>
       </DndContext>
     </Scope.Provider>
   );
 }
 
-/** The items of one level under one parent. Pass the level type and the parent object (reorder.tree for the top level). */
+/**
+ * The items of one level under one parent.
+ * - `level`: a `type` from useReorder's `levels`.
+ * - `parent`: reorder.tree for the top level, otherwise the item this list is nested in.
+ * - `renderItem(item, { handle, isDragging })`: your item. Place {handle} where the user grabs it.
+ */
 export function SortableList<T = any>({ level, parent, renderItem, className, empty }: {
   level: string;
   parent: any;
   renderItem: (item: T, h: HandleProps) => ReactNode;
+  /** Spacing only (gap, padding). Drag visuals come from the package. */
   className?: string;
   /** What an empty list shows. It stays the same during a drag, so nothing shifts. */
   empty?: ReactNode;
@@ -265,7 +292,7 @@ function LiveList({ type, parentId, items, renderItem, className, empty }: {
   type: string; parentId: string; items: Item[]; renderItem: Render; className?: string; empty?: ReactNode;
 }) {
   const scope = useContext(Scope)!;
-  const { getId, getLabel } = scope.reorder;
+  const { getId, getLabel, canDrag, labels } = scope.reorder;
   const listKey = `${type}:${parentId}`;
   const baseIds = items.map(getId);
   // Registered during render so the snapshot taken at drag start is always current.
@@ -286,8 +313,8 @@ function LiveList({ type, parentId, items, renderItem, className, empty }: {
     <SortableContext id={listKey} items={ids} strategy={verticalListSortingStrategy}>
       <div ref={setNodeRef} className={`rdnd-list ${target ? 'rdnd-target ' : ''}${className ?? ''}`}>
         {shown.map(item => (
-          <Row key={getId(item)} id={getId(item)} label={getLabel(item)} type={type} parentId={parentId} listKey={listKey} item={item}
-            renderItem={renderItem} />
+          <Row key={getId(item)} id={getId(item)} label={labels.handle(getLabel(item) || labels.unnamed)} type={type} parentId={parentId}
+            listKey={listKey} item={item} renderItem={renderItem} locked={canDrag ? !canDrag(item, type) : false} />
         ))}
         {shown.length === 0 && empty}
       </div>
@@ -295,16 +322,19 @@ function LiveList({ type, parentId, items, renderItem, className, empty }: {
   );
 }
 
-function Row({ id, label, type, parentId, listKey, item, renderItem }: {
-  id: string; label: string; type: string; parentId: string; listKey: string; item: Item; renderItem: Render;
+function Row({ id, label, type, parentId, listKey, item, renderItem, locked }: {
+  id: string; label: string; type: string; parentId: string; listKey: string; item: Item; renderItem: Render; locked: boolean;
 }) {
+  // A locked item (canDrag = false) cannot be dragged but still makes room for others.
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } =
-    useSortable({ id, data: { kind: 'item', type, parentId, listKey } });
-  const handle = (
-    <button type="button" ref={setActivatorNodeRef} className="rdnd-handle" aria-label={`גרור כדי לשנות את הסדר של ${label || 'הפריט'}`} {...attributes} {...listeners}>
-      <Dots />
-    </button>
-  );
+    useSortable({ id, data: { kind: 'item', type, parentId, listKey }, disabled: { draggable: locked, droppable: false } });
+  const handle = locked
+    ? <span className="rdnd-handle rdnd-locked" aria-hidden="true" />
+    : (
+      <button type="button" ref={setActivatorNodeRef} className="rdnd-handle" aria-label={label} {...attributes} {...listeners}>
+        <Dots />
+      </button>
+    );
   return (
     <div ref={setNodeRef} className={isDragging ? 'rdnd-slot' : undefined} style={{ transform: CSS.Translate.toString(transform), transition }}>
       {renderItem(item, { handle, isDragging })}

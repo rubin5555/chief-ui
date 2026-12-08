@@ -1,6 +1,9 @@
+// Engine: holds or hands out the tree, applies drops, saves them in a queue and undoes failed ones.
+// No UI and no dependency besides React. The screen provides data and logic through ReorderOptions.
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { applyMove, childrenOf, invertMove, type Level, type Move } from './core';
 import { createMoveQueue } from './queue';
+import { HEBREW_LABELS, type ReorderLabels } from './labels';
 
 export type ReorderStatus =
   | { kind: 'idle' }
@@ -28,7 +31,15 @@ export type ReorderOptions<T> = {
   getId?: (item: any) => string;
   /** Item name for screen readers. Default: item.title ?? item.name */
   getLabel?: (item: any) => string;
+  /** Your rule: may this item be dragged at all? (e.g. a locked section). Default: yes. */
+  canDrag?: (item: any, type: string) => boolean;
+  /** Your rule: may this item land under this parent? Checked on top of the level and crossParent rules. */
+  canDrop?: (check: DropCheck) => boolean;
+  /** Texts for the handle and screen readers. Default: Hebrew. */
+  labels?: Partial<ReorderLabels>;
 };
+
+export type DropCheck = { item: any; type: string; fromParentId: string; toParentId: string };
 
 const defaultId = (x: any) => String(x.id);
 const defaultLabel = (x: any) => String(x?.title ?? x?.name ?? '');
@@ -118,6 +129,11 @@ export function useReorder<T>(opts: ReorderOptions<T>) {
     }
     if (!move) return;
     const before = current();
+    if (o.canDrop) {
+      // Safety net: the UI already hides lists your rule refuses.
+      const item = childrenOf(before, move.type, move.fromParentId, o.levels, o.getId ?? defaultId).find(x => (o.getId ?? defaultId)(x) === move.itemId);
+      if (!o.canDrop({ item, type: move.type, fromParentId: move.fromParentId, toParentId: move.toParentId })) return;
+    }
     show(applyMove(before, move, o.levels, o.getId ?? defaultId), move);
     if (!o.onMove) return;                                   // no server: done
     if (queued.current.length === 0) savedRef.current = before;
@@ -125,16 +141,22 @@ export function useReorder<T>(opts: ReorderOptions<T>) {
     queue.current!.push(move);
   }, [rollback, show]);
 
+  const labels = useMemo(() => ({ ...HEBREW_LABELS, ...opts.labels }), [opts.labels]);
   return useMemo(() => ({
+    /** Render from this. */
     tree,
+    /** idle / saving (with how many are queued) / failed. */
     status,
     levels: opts.levels,
     crossParent: opts.crossParent ?? {},
     getId,
     getLabel,
+    canDrag: opts.canDrag,
+    canDrop: opts.canDrop,
+    labels,
     beginDrag,
     endDrag,
-  }), [tree, status, opts.levels, opts.crossParent, getId, getLabel, beginDrag, endDrag]);
+  }), [tree, status, opts.levels, opts.crossParent, getId, getLabel, opts.canDrag, opts.canDrop, labels, beginDrag, endDrag]);
 }
 
 export type Reorder = ReturnType<typeof useReorder<any>>;
