@@ -92,7 +92,7 @@ export function useReorder<T>(opts: ReorderOptions<T>) {
     optsRef.current.onError?.(error, moves);
   }, [show]);
 
-  const queue = useRef<ReturnType<typeof createMoveQueue>>();
+  const queue = useRef<ReturnType<typeof createMoveQueue> | null>(null);
   if (!queue.current) queue.current = createMoveQueue({
     send: async move => {
       const { levels, getId: gid = defaultId } = optsRef.current;

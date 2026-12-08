@@ -223,4 +223,4 @@ The product look for these lists is fixed. Copy it exactly, do not redesign it:
 
 ## Dependencies
 
-`react` 18, `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/utilities` 3.2.2. Nothing else.
+`react` 18 or 19, `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/utilities` 3.2.2. Nothing else.

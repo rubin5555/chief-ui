@@ -120,9 +120,27 @@ export function ReorderScope({ reorder, className, children }: {
   // Within the current list: the item passes a neighbour once its leading edge (bottom going down,
   // top going up) is well into it. Works the same for short and tall items.
   // Into another list: by the pointer. Keyboard: nearest to the item.
+  // Right after an item moves to another list the layout shifts under a still pointer. Until it settles
+  // (one frame), keep the last target, or the item would bounce between the two lists.
+  const lastHit = useRef<ReturnType<CollisionDetection> | null>(null);
+  const justMoved = useRef(false);
+  useEffect(() => {
+    if (!justMoved.current) return;
+    const f = requestAnimationFrame(() => { justMoved.current = false; });
+    return () => cancelAnimationFrame(f);
+  }, [override]);
+
   const collision: CollisionDetection = useCallback(args => {
     const a = activeRef.current;
     if (!a) return closestCenter(args);
+    if (justMoved.current && lastHit.current) return lastHit.current;
+    const hit = detect(args, a);
+    lastHit.current = hit;
+    return hit;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crossParent, reorder.canDrop]);
+
+  const detect = (args: Parameters<CollisionDetection>[0], a: Active): ReturnType<CollisionDetection> => {
     const ov = overrideRef.current ?? {};
     const targets = args.droppableContainers.filter(c => isTarget(c.data.current as never, a, ov));
     const current = listOf(a.id, ov);
@@ -150,7 +168,7 @@ export function ReorderScope({ reorder, className, children }: {
     }).sort((x, y) => (down ? rectOf(y.id)!.top - rectOf(x.id)!.top : rectOf(x.id)!.top - rectOf(y.id)!.top));
     const over = passed[0] ?? targets.find(c => c.id === a.id);
     return over ? [{ id: over.id, data: { droppableContainer: over, value: 0 } }] : [];
-  }, [crossParent, reorder.canDrop]);
+  };
 
   // Keyboard: Up/Down jump to the previous/next target of the same level, across parents when allowed.
   const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
@@ -181,6 +199,8 @@ export function ReorderScope({ reorder, className, children }: {
     lists.forEach(l => { if (l.type === d.type) snapshot[l.listKey] = [...l.ids]; });
     setOverride(snapshot);
     dropRule.current.clear();
+    lastHit.current = null;
+    justMoved.current = false;
     setActive({ id: String(a.id), type: d.type, fromParentId: d.parentId, fromListKey: d.listKey });
     document.body.classList.add('rdnd-dragging');
     reorder.beginDrag();
@@ -196,6 +216,7 @@ export function ReorderScope({ reorder, className, children }: {
       if (!ov || !from || from === od.listKey) return ov;
       const toIds = [...ov[od.listKey]];
       toIds.splice(od.kind === 'item' ? Math.max(0, toIds.indexOf(String(over.id))) : toIds.length, 0, id);
+      justMoved.current = true;
       return { ...ov, [from]: ov[from].filter(x => x !== id), [od.listKey]: toIds };
     });
   };
@@ -319,7 +340,12 @@ function LiveList({ type, parentId, items, renderItem, className, empty }: {
   items.forEach(i => scope.items.set(keyOf(type, getId(i)), i));
   useEffect(() => () => { if (lists.get(listKey)?.owner === owner) lists.delete(listKey); }, [lists, listKey, owner]);
 
-  const ids = scope.override?.[listKey] ?? baseIds;
+  // Same array while the order is the same: dnd-kit re-measures when `items` changes identity,
+  // and under React 19 a new array on every render loops (Maximum update depth exceeded).
+  const currentIds = scope.override?.[listKey] ?? baseIds;
+  const idsKey = currentIds.join('\n');
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ids = useMemo(() => currentIds, [idsKey]);
   const shown = ids.map(id => scope.items.get(id)).filter(Boolean) as Item[];
   const { setNodeRef } = useDroppable({ id: `list:${listKey}`, data: { kind: 'list', type, parentId, listKey } });
   const a = scope.active;
