@@ -43,6 +43,7 @@ useReorder({ data, levels: LEVELS, crossParent: { section: true, subsection: tru
 | `reorder/dnd.tsx` | `ReorderScope`, `SortableList`: drag behaviour, collision rules, keyboard, visuals, own CSS. | dnd-kit, engine |
 | `reorder/labels.ts` | All user-facing texts. | nothing |
 | `reorder/index.ts` | The only public entry point. | |
+| `example/outline.css` | The product look of the subject/section/subsection cards. Not part of the package. | nothing |
 
 Each layer only uses the one below it. To change the save behaviour, look at `useReorder.ts`. To change how dragging feels or looks, look at `dnd.tsx`. Neither needs the other's internals.
 

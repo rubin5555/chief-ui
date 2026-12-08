@@ -1,0 +1,47 @@
+/* Outline design: subject → section → subsection cards.
+ * This is the product look for reorderable outlines. It is NOT part of the drag package:
+ * the package owns only the drag visuals (handle, lifted item, landing slot, target outline).
+ * Copy this file as is. Change colours only through the tokens below. */
+
+.outline {
+  --outline-line: #E5E9F0;          /* card borders */
+  --outline-muted: #6B7280;         /* secondary text */
+  --outline-accent: #1B3A6B;        /* number badges; keep equal to --rdnd-accent */
+  --outline-accent-soft: #EEF4FF;   /* number badge background */
+  --outline-subject-bg: #F8FAFD;
+  --outline-section-bg: #FFFFFF;
+  --outline-subsection-bg: #F9FAFB;
+  --outline-subsection-line: #EEF1F5;
+  --rdnd-accent: var(--outline-accent);
+  font-size: 14px;
+}
+
+/* Lists: spacing only */
+.outline-subjects    { gap: 8px; }
+.outline-sections    { gap: 6px; padding: 0 12px 12px 12px; }
+.outline-subsections { gap: 4px; padding: 0 10px 8px 34px; }
+.outline-subsections:empty { padding: 0; }
+.outline-empty { font-size: 12px; color: var(--outline-muted); padding: 8px 12px; }
+
+/* Cards */
+.outline-subject    { background: var(--outline-subject-bg); border: 1px solid var(--outline-line); border-radius: 16px; }
+.outline-section    { background: var(--outline-section-bg); border: 1px solid var(--outline-line); border-radius: 12px;
+                      box-shadow: 0 1px 2px rgba(27, 58, 107, .04); }
+.outline-subsection { background: var(--outline-subsection-bg); border: 1px solid var(--outline-subsection-line); border-radius: 8px;
+                      padding: 6px 8px; font-size: 13px; }
+
+/* Header rows: handle · number · title · (count) */
+.outline-subject-head, .outline-section-head, .outline-subsection { display: flex; align-items: center; gap: 8px; }
+.outline-subject-head { padding: 12px; }
+.outline-section-head { padding: 10px; }
+.outline-subject-title { flex: 1; font-size: 16px; font-weight: 700; }
+.outline-section-title { flex: 1; font-weight: 600; }
+
+/* Number badge: 1 / 1.2 / 1.2.3 */
+.outline-num { min-width: 26px; padding: 1px 6px; border-radius: 6px; text-align: center;
+               font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+               color: var(--outline-accent); background: var(--outline-accent-soft); }
+
+/* "3 סעיפים" pill on a subject */
+.outline-count { font-size: 11px; color: var(--outline-muted); background: #fff; border: 1px solid var(--outline-line);
+                 padding: 2px 8px; border-radius: 999px; }

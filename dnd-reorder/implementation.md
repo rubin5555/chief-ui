@@ -168,6 +168,29 @@ onMove: (move, lists) => saveOrder(move.toParentId, lists.to.map(item => item.id
 
 Use `lists`, never `reorder.tree`: the tree also contains later moves that are still waiting in the queue.
 
+## Design of the outline (subjects → sections → subsections)
+
+The product look for these lists is fixed. Copy it exactly, do not redesign it:
+
+1. Copy `example/outline.css` into the project and import it once.
+2. Wrap the screen in `<div className="outline">`.
+3. Use exactly the markup and class names of `example/DocumentOutline.tsx`:
+
+| Element | Class | Contents, in this order |
+| --- | --- | --- |
+| Subjects list | `outline-subjects` on `SortableList` | |
+| Subject card | `outline-subject` | header row, then the sections list |
+| Subject header | `outline-subject-head` | `{handle}`, number `outline-num` (1), title `outline-subject-title`, count `outline-count` ("3 סעיפים", "סעיף אחד") |
+| Sections list | `outline-sections` on `SortableList`, `empty` = `<div className="outline-empty">אין סעיפים בנושא</div>` | |
+| Section card | `outline-section` | header row, then the subsections list |
+| Section header | `outline-section-head` | `{handle}`, number `outline-num` (1.2), title `outline-section-title` |
+| Subsections list | `outline-subsections` on `SortableList` | |
+| Subsection row | `outline-subsection` | `{handle}`, number `outline-num` (1.2.3), title |
+
+- **Numbers:** computed from the position in the list while rendering (`findIndex + 1`). Never stored.
+- **Colours:** change them only through the tokens at the top of `outline.css`. `--outline-accent` also sets the drag accent.
+- **The split:** the drag visuals (handle, lifted card, dashed slot, list outline) come from the package. The cards come from `outline.css`. Do not mix them.
+
 ## Rules
 
 1. **No drag code of your own:** never write drag logic (`draggable`, `onDrop`, `dataTransfer`, manual `splice`), and never add another drag library.
