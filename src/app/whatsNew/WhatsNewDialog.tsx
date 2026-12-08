@@ -3,18 +3,6 @@ import { X, Check, Sparkles } from 'lucide-react';
 import type { WhatsNewContent, WhatsNewStep } from './store';
 import { RichTextView } from './RichText';
 
-/** Gimmicky "חדש" badge: warm gradient pill with a light sweep and a twinkling star. */
-export function NewBadge({ className = '' }: { className?: string }) {
-  return (
-    <span className={`wn-badge relative inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full overflow-hidden text-[13px] font-extrabold text-[#3B2A06] shadow-[0_6px_18px_rgba(243,156,107,0.45)] ${className}`}
-      style={{ background: 'linear-gradient(100deg, #FFD978 0%, #F6B74E 55%, #F39C6B 100%)' }}>
-      <Sparkles className="wn-twinkle w-3.5 h-3.5" aria-hidden="true" />
-      חדש
-      <span className="wn-shine" aria-hidden="true" />
-    </span>
-  );
-}
-
 /** Default art for a step with no image or video. */
 function StepPlaceholder({ index }: { index: number }) {
   const stars: Array<{ top: string; left: string; size: number; delay: string }> = [
@@ -154,7 +142,6 @@ export function WhatsNewDialog({ content, onClose, preview = false }: WhatsNewDi
             </button>
             <div className="relative aspect-video w-full rounded-[14px] overflow-hidden bg-gray-100">
               <StepMedia step={cur} index={idx} />
-              <span className="absolute top-4 right-4 z-10"><NewBadge key={cur.id} className="wn-badge-in" /></span>
             </div>
             <div className="flex flex-col gap-1.5 px-1">
               <h3 className="text-xl font-bold text-gray-900">{cur.title}</h3>
