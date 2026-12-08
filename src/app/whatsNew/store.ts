@@ -13,6 +13,7 @@ export interface WhatsNewMedia {
 export interface WhatsNewStep {
   id: string;
   title: string;
+  /** Rich text (HTML): bold, italic, underline and lists only. */
   desc: string;
   media?: WhatsNewMedia;
 }
@@ -27,7 +28,8 @@ export interface WhatsNewContent {
 }
 
 export const MAX_STEPS = 5;
-export const MAX_DESC = 140;
+/** Plain-text characters, formatting not counted. */
+export const MAX_DESC = 300;
 
 const CONTENT_KEY = 'chief-whats-new';
 const SEEN_KEY = 'chief-whats-new-seen';

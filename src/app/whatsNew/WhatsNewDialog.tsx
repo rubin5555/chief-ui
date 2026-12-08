@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { X, Check, Sparkles } from 'lucide-react';
 import type { WhatsNewContent, WhatsNewStep } from './store';
+import { RichTextView } from './RichText';
 
 /** The media area of a step: its image / video, or a calm placeholder when it has none. */
 export function StepMedia({ step, index, className = '' }: { step: WhatsNewStep; index: number; className?: string }) {
@@ -105,7 +106,7 @@ export function WhatsNewDialog({ content, onClose, preview = false }: WhatsNewDi
             </div>
             <div className="flex flex-col gap-1.5 px-1">
               <h3 className="text-xl font-bold text-gray-900">{cur.title}</h3>
-              {cur.desc && <p className="text-[15px] leading-relaxed text-gray-700">{cur.desc}</p>}
+              {cur.desc && <RichTextView html={cur.desc} className="text-[15px] leading-relaxed text-gray-700" />}
             </div>
             <div className="flex items-center gap-2.5 px-1 mt-auto">
               <button type="button" onClick={() => (last ? onClose() : pick(idx + 1))}

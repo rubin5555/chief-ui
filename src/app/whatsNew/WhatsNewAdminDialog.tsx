@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
-import { X, Eye, Plus, Trash2, GripVertical, Upload, Sparkles, AlertCircle } from 'lucide-react';
+import { X, Eye, Plus, Trash2, ChevronUp, ChevronDown, Upload, Sparkles, AlertCircle } from 'lucide-react';
+import { RichTextEditor, richTextLength, sanitizeRichText } from './RichText';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { WhatsNewDialog, StepMedia } from './WhatsNewDialog';
 import {
@@ -41,7 +42,6 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
-  const [dragIdx, setDragIdx] = useState<number | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const idx = Math.min(sel, steps.length - 1);
@@ -91,6 +91,8 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
   const validate = (): string | null => {
     const emptyAt = steps.findIndex(s => !s.title.trim());
     if (emptyAt >= 0) return `לשלב ${emptyAt + 1} חסרה כותרת.`;
+    const longAt = steps.findIndex(s => richTextLength(s.desc) > MAX_DESC);
+    if (longAt >= 0) return `התיאור בשלב ${longAt + 1} ארוך מ-${MAX_DESC} תווים.`;
     if (!start || !end) return 'צריך לקבוע מתי זה מתחיל ומתי מסתיים.';
     if (new Date(end) <= new Date(start)) return 'מועד הסיום חייב להיות אחרי מועד ההתחלה.';
     return null;
@@ -100,7 +102,7 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
     const err = validate();
     if (err) { setError(err); return; }
     try {
-      saveContent({ steps: steps.map(s => ({ ...s, title: s.title.trim(), desc: s.desc.trim() })), start, end });
+      saveContent({ steps: steps.map(s => ({ ...s, title: s.title.trim(), desc: richTextLength(s.desc) ? sanitizeRichText(s.desc) : '' })), start, end });
       onClose();
     } catch {
       setError('השמירה נכשלה: הקבצים גדולים מדי לאחסון בדפדפן. נסו תמונה קטנה יותר.');
@@ -136,20 +138,29 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
               {steps.map((s, i) => {
                 const active = i === idx;
                 return (
-                  <button key={s.id} type="button" onClick={() => setSel(i)}
-                    draggable
-                    onDragStart={() => setDragIdx(i)}
-                    onDragOver={e => e.preventDefault()}
-                    onDrop={() => { if (dragIdx !== null) moveStep(dragIdx, i); setDragIdx(null); }}
-                    onDragEnd={() => setDragIdx(null)}
-                    className={`flex items-center gap-2.5 rounded-xl p-2.5 text-right border transition-colors ${active ? 'bg-white border-[#C9D5E8]' : 'border-transparent hover:bg-white/60'} ${dragIdx === i ? 'opacity-50' : ''}`}>
-                    <GripVertical className="w-4 h-4 text-gray-400 flex-shrink-0 cursor-grab" aria-hidden="true" />
-                    <span className={`w-[22px] h-[22px] rounded-full flex-shrink-0 flex items-center justify-center text-[11px] font-bold ${active ? 'bg-[#1B3A6B] text-white' : 'bg-gray-200 text-gray-700'}`}>{i + 1}</span>
-                    <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-gray-900">{s.title || 'שלב חדש'}</span>
-                    <span className="w-10 h-6 rounded-[5px] overflow-hidden flex-shrink-0 border border-gray-200" aria-hidden="true">
-                      {s.media ? <StepMedia step={s} index={i} /> : <span className="block w-full h-full border-dashed" />}
-                    </span>
-                  </button>
+                  <div key={s.id}
+                    className={`flex items-center gap-1 rounded-xl border transition-colors ${active ? 'bg-white border-[#C9D5E8]' : 'border-transparent hover:bg-white/60'}`}>
+                    <button type="button" onClick={() => setSel(i)} aria-current={active ? 'step' : undefined}
+                      className="flex-1 min-w-0 flex items-center gap-2.5 p-2.5 text-right">
+                      <span className={`w-[22px] h-[22px] rounded-full flex-shrink-0 flex items-center justify-center text-[11px] font-bold ${active ? 'bg-[#1B3A6B] text-white' : 'bg-gray-200 text-gray-700'}`}>{i + 1}</span>
+                      <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-gray-900">{s.title || 'שלב חדש'}</span>
+                      <span className="w-10 h-6 rounded-[5px] overflow-hidden flex-shrink-0 border border-gray-200" aria-hidden="true">
+                        {s.media ? <StepMedia step={s} index={i} /> : <span className="block w-full h-full" />}
+                      </span>
+                    </button>
+                    <div className="flex flex-col pl-1.5">
+                      <button type="button" onClick={() => moveStep(i, i - 1)} disabled={i === 0}
+                        aria-label={`הזזת שלב ${i + 1} למעלה`} title="למעלה"
+                        className="w-6 h-5 rounded flex items-center justify-center text-gray-500 hover:bg-gray-200 hover:text-gray-900 disabled:opacity-30 disabled:hover:bg-transparent">
+                        <ChevronUp className="w-3.5 h-3.5" />
+                      </button>
+                      <button type="button" onClick={() => moveStep(i, i + 1)} disabled={i === steps.length - 1}
+                        aria-label={`הזזת שלב ${i + 1} למטה`} title="למטה"
+                        className="w-6 h-5 rounded flex items-center justify-center text-gray-500 hover:bg-gray-200 hover:text-gray-900 disabled:opacity-30 disabled:hover:bg-transparent">
+                        <ChevronDown className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
                 );
               })}
               {steps.length < MAX_STEPS && (
@@ -158,7 +169,6 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
                   <Plus className="w-4 h-4" /> הוספת שלב
                 </button>
               )}
-              <span className="text-[11px] text-gray-500 px-1 pt-2">גוררים כדי לשנות את הסדר</span>
             </div>
 
             {/* Selected step form */}
@@ -180,12 +190,10 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
                     className="h-[42px] border border-gray-300 rounded-[10px] px-3 text-sm text-gray-900 focus:outline-none focus:border-[#1B3A6B]" />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label htmlFor="wna-step-desc" className="text-xs font-medium text-gray-600">תיאור קצר</label>
-                  <textarea id="wna-step-desc" value={cur.desc} maxLength={MAX_DESC}
-                    onChange={e => update({ desc: e.target.value })}
-                    placeholder="מה זה נותן למשתמש, בשורה-שתיים"
-                    className="h-[88px] border border-gray-300 rounded-[10px] px-3 py-2.5 text-sm leading-relaxed text-gray-900 resize-none focus:outline-none focus:border-[#1B3A6B]" />
-                  <span className="text-[11px] text-gray-500 self-end">{cur.desc.length} / {MAX_DESC}</span>
+                  <span id="wna-step-desc-label" className="text-xs font-medium text-gray-600">תיאור</span>
+                  <RichTextEditor id="wna-step-desc" labelledBy="wna-step-desc-label" value={cur.desc} maxLength={MAX_DESC}
+                    onChange={html => { update({ desc: html }); setError(null); }}
+                    placeholder="מה זה נותן למשתמש. אפשר להדגיש או לפרט ברשימה" />
                 </div>
               </div>
 

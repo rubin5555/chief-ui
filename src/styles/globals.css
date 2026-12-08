@@ -81,3 +81,10 @@
   from { max-width: 0; padding-left: 0; padding-right: 0; margin: 0; opacity: 0.2; }
   to   { max-width: 240px; opacity: 1; }
 }
+
+/* "What's new" step text (rich text) */
+.wn-rich ul { list-style: disc; padding-inline-start: 1.25rem; margin: 0.25rem 0; }
+.wn-rich ol { list-style: decimal; padding-inline-start: 1.25rem; margin: 0.25rem 0; }
+.wn-rich b, .wn-rich strong { font-weight: 700; }
+.wn-rich i, .wn-rich em { font-style: italic; }
+.wn-rich u { text-decoration: underline; }
