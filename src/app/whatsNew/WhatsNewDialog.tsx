@@ -3,7 +3,66 @@ import { X, Check, Sparkles } from 'lucide-react';
 import type { WhatsNewContent, WhatsNewStep } from './store';
 import { RichTextView } from './RichText';
 
-/** The media area of a step: its image / video, or a calm placeholder when it has none. */
+/** Gimmicky "חדש" badge: warm gradient pill with a light sweep and a twinkling star. */
+export function NewBadge({ className = '' }: { className?: string }) {
+  return (
+    <span className={`wn-badge relative inline-flex items-center gap-1.5 h-8 px-3.5 rounded-full overflow-hidden text-[13px] font-extrabold text-[#3B2A06] shadow-[0_6px_18px_rgba(243,156,107,0.45)] ${className}`}
+      style={{ background: 'linear-gradient(100deg, #FFD978 0%, #F6B74E 55%, #F39C6B 100%)' }}>
+      <Sparkles className="wn-twinkle w-3.5 h-3.5" aria-hidden="true" />
+      חדש
+      <span className="wn-shine" aria-hidden="true" />
+    </span>
+  );
+}
+
+/** Default art for a step with no image or video. */
+function StepPlaceholder({ index }: { index: number }) {
+  const stars: Array<{ top: string; left: string; size: number; delay: string }> = [
+    { top: '18%', left: '22%', size: 14, delay: '0s' },
+    { top: '28%', left: '74%', size: 18, delay: '0.8s' },
+    { top: '70%', left: '30%', size: 12, delay: '1.6s' },
+    { top: '64%', left: '80%', size: 10, delay: '2.2s' },
+    { top: '12%', left: '52%', size: 9, delay: '1.1s' },
+  ];
+  return (
+    <div className="relative w-full h-full overflow-hidden flex items-center justify-center" aria-hidden="true"
+      style={{
+        background:
+          'radial-gradient(circle at 82% 18%, rgba(45,155,138,0.55), transparent 46%),' +
+          'radial-gradient(circle at 12% 88%, rgba(246,183,78,0.40), transparent 46%),' +
+          'linear-gradient(140deg, #132B52 0%, #1B3A6B 55%, #24508A 100%)',
+      }}>
+      {/* soft dotted grid, fading out to the edges */}
+      <div className="absolute inset-0 opacity-20"
+        style={{
+          backgroundImage: 'radial-gradient(rgba(255,255,255,0.9) 1px, transparent 1.2px)',
+          backgroundSize: '22px 22px',
+          maskImage: 'radial-gradient(ellipse at center, black 30%, transparent 75%)',
+          WebkitMaskImage: 'radial-gradient(ellipse at center, black 30%, transparent 75%)',
+        }} />
+      {/* big step number */}
+      <span className="absolute bottom-[-0.18em] left-6 text-[150px] leading-none font-extrabold text-white/[0.08] select-none" dir="ltr">
+        {String(index + 1).padStart(2, '0')}
+      </span>
+      {/* twinkling stars */}
+      {stars.map((st, i) => (
+        <Sparkles key={i} className="wn-twinkle absolute text-white/80"
+          style={{ top: st.top, left: st.left, width: st.size, height: st.size, animationDelay: st.delay }} />
+      ))}
+      {/* center glow + orbit */}
+      <div className="relative w-28 h-28 flex items-center justify-center">
+        <div className="absolute -inset-6 rounded-full" style={{ background: 'radial-gradient(circle, rgba(255,217,120,0.35), transparent 65%)' }} />
+        <div className="wn-orbit absolute -inset-3 rounded-full border border-dashed border-white/30" />
+        <div className="wn-float relative w-24 h-24 rounded-full border border-white/25 flex items-center justify-center shadow-[0_10px_40px_rgba(0,0,0,0.25)]"
+          style={{ background: 'rgba(255,255,255,0.12)', backdropFilter: 'blur(6px)' }}>
+          <Sparkles className="w-11 h-11 text-white" strokeWidth={1.6} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The media area of a step: its image / video, or the default art when it has none. */
 export function StepMedia({ step, index, className = '' }: { step: WhatsNewStep; index: number; className?: string }) {
   if (step.media?.kind === 'video') {
     return (
@@ -14,15 +73,7 @@ export function StepMedia({ step, index, className = '' }: { step: WhatsNewStep;
   if (step.media?.kind === 'image') {
     return <img src={step.media.url} alt={step.title} className={`w-full h-full object-cover ${className}`} />;
   }
-  return (
-    <div className={`w-full h-full flex flex-col items-center justify-center gap-3 ${className}`}
-      style={{ background: 'linear-gradient(160deg, #E6EDF7, #F4F1EC)' }} aria-hidden="true">
-      <div className="w-14 h-14 rounded-2xl bg-white shadow-sm flex items-center justify-center">
-        <Sparkles className="w-7 h-7 text-[#1B3A6B]" />
-      </div>
-      <span className="text-sm font-semibold text-[#1B3A6B]/70">עדכון {index + 1}</span>
-    </div>
-  );
+  return <StepPlaceholder index={index} />;
 }
 
 interface WhatsNewDialogProps {
@@ -62,7 +113,7 @@ export function WhatsNewDialog({ content, onClose, preview = false }: WhatsNewDi
   return (
     <div className="fixed inset-0 z-[10000] flex items-center justify-center p-6" style={{ background: 'rgba(15, 23, 42, 0.45)' }} dir="rtl">
       <div role="dialog" aria-modal="true" aria-labelledby="wn-title"
-        className="bg-white rounded-[20px] shadow-[0_24px_64px_rgba(15,23,42,0.28)] w-[980px] max-w-full max-h-full overflow-hidden flex flex-col">
+        className="wn-pop bg-white rounded-[20px] shadow-[0_24px_64px_rgba(15,23,42,0.28)] w-[980px] max-w-full max-h-full overflow-hidden flex flex-col">
 
         {preview && (
           <div className="flex-shrink-0 bg-amber-50 border-b border-amber-200 text-amber-900 text-xs font-medium px-5 py-2 text-right">
@@ -101,8 +152,9 @@ export function WhatsNewDialog({ content, onClose, preview = false }: WhatsNewDi
               className="absolute top-[34px] left-[34px] z-10 w-9 h-9 rounded-[10px] bg-white/85 text-gray-700 flex items-center justify-center hover:bg-white">
               <X className="w-4 h-4" />
             </button>
-            <div className="aspect-video w-full rounded-[14px] overflow-hidden bg-gray-100">
+            <div className="relative aspect-video w-full rounded-[14px] overflow-hidden bg-gray-100">
               <StepMedia step={cur} index={idx} />
+              <span className="absolute top-4 right-4 z-10"><NewBadge key={cur.id} className="wn-badge-in" /></span>
             </div>
             <div className="flex flex-col gap-1.5 px-1">
               <h3 className="text-xl font-bold text-gray-900">{cur.title}</h3>

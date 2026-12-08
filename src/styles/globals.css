@@ -88,3 +88,21 @@
 .wn-rich b, .wn-rich strong { font-weight: 700; }
 .wn-rich i, .wn-rich em { font-style: italic; }
 .wn-rich u { text-decoration: underline; }
+
+/* "What's new" motion */
+@keyframes wn-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes wn-badge-in { 0% { opacity: 0; transform: scale(0.6) rotate(-8deg); } 60% { opacity: 1; transform: scale(1.08) rotate(3deg); } 100% { transform: none; } }
+@keyframes wn-shine { 0%, 55% { transform: translateX(120%) skewX(-20deg); } 100% { transform: translateX(-220%) skewX(-20deg); } }
+@keyframes wn-twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.8) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(20deg); } }
+@keyframes wn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes wn-orbit { to { transform: rotate(360deg); } }
+.wn-pop { animation: wn-pop 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.wn-badge-in { animation: wn-badge-in 520ms cubic-bezier(0.3, 1.4, 0.5, 1) both; }
+.wn-shine { position: absolute; inset: 0; width: 45%; background: linear-gradient(90deg, transparent, rgba(255,255,255,0.75), transparent); animation: wn-shine 2.8s ease-in-out infinite; pointer-events: none; }
+.wn-twinkle { animation: wn-twinkle 2.6s ease-in-out infinite; }
+.wn-float { animation: wn-float 4s ease-in-out infinite; }
+.wn-orbit { animation: wn-orbit 22s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .wn-pop, .wn-badge-in, .wn-shine, .wn-twinkle, .wn-float, .wn-orbit { animation: none; }
+  .wn-shine { display: none; }
+}
