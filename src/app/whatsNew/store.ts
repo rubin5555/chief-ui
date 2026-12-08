@@ -3,9 +3,13 @@
 // the content is stored on the server, and "seen" is recorded per user on the server
 // so it holds across tabs and computers.
 
+import importFieldsImg from '../../assets/whats-new/import-fields.jpg';
+import docTypesImg from '../../assets/whats-new/doc-types.jpg';
+import archiveAlertImg from '../../assets/whats-new/archive-alert.jpg';
+
 export interface WhatsNewMedia {
   kind: 'image' | 'video';
-  /** data: URL of the uploaded file */
+  /** data: URL of the uploaded file, or a bundled asset URL */
   url: string;
   name: string;
 }
@@ -51,22 +55,25 @@ function defaultContent(): WhatsNewContent {
   return {
     start: isoLocal(start),
     end: isoLocal(end),
-    revision: 'demo-2',
+    revision: 'demo-3',
     steps: [
       {
         id: 'demo-1',
         title: 'הפק פקודה: ייבוא שדות ממערכות מקור',
         desc: 'בדיאלוג התבניות אפשר עכשיו <b>לייבא שדות ישירות ממערכות המקור</b>.<ul><li>בוחרים מערכת מקור ואת השדה הרלוונטי</li><li>השדה נכנס לתבנית ומתמלא בכל הפקת פקודה</li></ul>',
+        media: { kind: 'image', url: importFieldsImg, name: 'import-fields.jpg' },
       },
       {
         id: 'demo-2',
         title: 'סוגי מסמכים חדשים',
         desc: 'ביצירת מסמך חדש נוספו <b>סוגי מסמכים</b> לבחירה, כך שקל יותר לבחור את הסוג שמתאים למסמך.',
+        media: { kind: 'image', url: docTypesImg, name: 'doc-types.jpg' },
       },
       {
         id: 'demo-3',
         title: 'התראה על מסמך שנכנס לארכיון',
         desc: 'כשמסמך עובר לארכיון, <b>תופיע על כך התראה בפעמון</b>, כך שתדעו על השינוי בלי לחפש.',
+        media: { kind: 'image', url: archiveAlertImg, name: 'archive-alert.jpg' },
       },
     ],
   };
