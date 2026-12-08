@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { Reorder } from './reorder.types';
+import type { AnyReorder } from './reorder.types';
 
 /** What renderItem receives besides the item. */
 export type HandleProps = {
@@ -8,7 +8,7 @@ export type HandleProps = {
   isDragging: boolean;
 };
 
-export type RenderItem = (item: any, handleProps: HandleProps) => ReactNode;
+export type RenderItem = (item: unknown, handleProps: HandleProps) => ReactNode;
 
 /** Item order per list during a drag, by list key. Item ids here are item keys (level + id). */
 export type ListOrders = Record<string, string[]>;
@@ -42,8 +42,8 @@ export type DroppableData = {
 
 export type ReorderScopeValue = {
   registeredLists: Map<string, RegisteredList>;
-  itemsByKey: Map<string, any>;
+  itemsByKey: Map<string, unknown>;
   listOrders: ListOrders | null;
   activeDrag: ActiveDrag | null;
-  reorder: Reorder;
+  reorder: AnyReorder;
 };

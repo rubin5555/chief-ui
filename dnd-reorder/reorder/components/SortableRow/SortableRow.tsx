@@ -6,7 +6,7 @@ import { StaticHandle } from '../DragHandle/StaticHandle';
 
 type SortableRowProps = {
   itemKey: string;
-  item: any;
+  item: unknown;
   type: string;
   parentId: string;
   listKey: string;

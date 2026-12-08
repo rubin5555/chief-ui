@@ -34,6 +34,8 @@ From `reorder/index.ts`, nothing else:
 | `canDrop({ item, type, fromParentId, toParentId })` | no | Your rule: return `false` to refuse that parent. Checked on top of the level and `crossParent` rules. |
 | `labels` | no | Texts for the handle and screen readers. Default: Hebrew. See `reorder/types/labels.types.ts`. |
 
+**Types:** `useReorder<TTree, TItem>`. `TTree` is your data. `TItem` is the union of your item types, for example `Subject | Section | Subsection`. Both are usually inferred. Pass them explicitly if a callback's `item` would otherwise be `unknown`. Never use `any`.
+
 `useReorder` returns `reorder` with: `tree` (render from this), `status` (`idle` / `saving` / `failed`), and internals for `ReorderScope`.
 
 ### The `move` passed to `onMove`
@@ -197,7 +199,8 @@ The product look for these lists is fixed. Copy it exactly, do not redesign it:
 2. **No drag styling of your own:** no opacity, placeholder, preview or handle CSS. The package owns them so every screen looks the same.
 3. **The package is read-only:** never edit `reorder/`. If something is missing, stop and report it instead of working around it.
 4. **Stable ids:** ids must be stable, and unique within their level. Section 5 and subsection 5 may coexist.
-5. **Levels stay levels:** an item never changes level. The package enforces this. The server must enforce it too.
+5. **No `any`:** type your callbacks through `useReorder<TTree, TItem>`. The project does not allow `any`.
+6. **Levels stay levels:** an item never changes level. The package enforces this. The server must enforce it too.
 
 ## Check before you finish
 

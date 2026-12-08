@@ -15,7 +15,8 @@ Everything you learn and decide goes into one file, `MIGRATION_NOTES.md` at the 
 5. **Only reorder drag:** never delete drag-and-drop that is not reordering subjects, sections or subsections, for example dragging fields into text. List it in the notes and leave it alone.
 6. **Build after every change:** if a build fails, fix it, at most 3 attempts per step. If it still fails, `git reset --hard` to the last commit and stop.
 7. **Do not invent APIs:** everything the package offers is listed in `dnd-reorder/implementation.md`. If it is not listed there, it does not exist.
-8. **Keep it small:** the logic already exists, so this is a migration, not a rewrite. Touch only the files that hold the old drag code, the screen that renders the three lists, and its styles.
+8. **No `any`:** not in new code, not in casts. Type items through `useReorder<TTree, TItem>` (see `implementation.md`).
+9. **Keep it small:** the logic already exists, so this is a migration, not a rewrite. Touch only the files that hold the old drag code, the screen that renders the three lists, and its styles.
 
 ## Phase 0: environment
 
@@ -108,7 +109,7 @@ Under `## 3. Plan`, write the exact plan:
 9. **Untouched:** everything from G.
 10. **Files to change:** a list. Expected: very few.
 
-Before continuing, re-read your plan against the rules. Write `Plan check: rules 1–8 respected`.
+Before continuing, re-read your plan against the rules. Write `Plan check: rules 1–9 respected`.
 
 ## Phase 4: implement in one pass, committing after each step
 

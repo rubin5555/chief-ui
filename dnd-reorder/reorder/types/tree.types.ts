@@ -1,5 +1,5 @@
-/** Any object in the tree: the root or an item. The package never assumes field names. */
-export type TreeNode = Record<string, any>;
+/** Any object in the tree: the root or an item. The package never assumes field names, so values are unknown. */
+export type TreeNode = Record<string, unknown>;
 
 /** One level of the tree. `children` is the field on the PARENT that holds this level's items. */
 export type Level = {
@@ -8,7 +8,7 @@ export type Level = {
 };
 
 /** Returns an item's id. Ids only need to be unique within their level. */
-export type GetItemId = (item: any) => string;
+export type GetItemId<TItem = unknown> = (item: TItem) => string;
 
 /** One drop, described by ids. The same object updates the screen, is sent to the server and is used to undo. */
 export type Move = {

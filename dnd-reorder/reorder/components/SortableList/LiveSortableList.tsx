@@ -10,7 +10,7 @@ type LiveSortableListProps = {
   scope: ReorderScopeValue;
   type: string;
   parentId: string;
-  items: any[];
+  items: unknown[];
   renderItem: RenderItem;
   className?: string;
   empty?: ReactNode;

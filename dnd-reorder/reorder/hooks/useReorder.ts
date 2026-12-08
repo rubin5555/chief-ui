@@ -10,8 +10,10 @@ import { useReorderTree } from './useReorderTree';
 import { useSaveQueue } from './useSaveQueue';
 
 /** Drag-and-drop engine. Pass the result to <ReorderScope reorder={...}> and render from reorder.tree. */
-export const useReorder = <TTree,>(options: ReorderOptions<TTree>): Reorder<TTree> => {
+export const useReorder = <TTree, TItem = unknown>(typedOptions: ReorderOptions<TTree, TItem>): Reorder<TTree, TItem> => {
   'use no memo'; // React Compiler: keep as written (refs are read and written during render).
+  // Inside the engine items are opaque (they are only handed back to your callbacks), so their type is erased once, here.
+  const options = typedOptions as unknown as ReorderOptions<TTree>;
   const optionsRef = useRef(options);
   optionsRef.current = options;
   const getItemId = options.getId ?? defaultGetItemId;
@@ -61,5 +63,5 @@ export const useReorder = <TTree,>(options: ReorderOptions<TTree>): Reorder<TTre
     labels,
     beginDrag,
     endDrag,
-  }), [tree, status, options.levels, options.crossParent, getItemId, getItemLabel, options.canDrag, options.canDrop, labels, beginDrag, endDrag]);
+  }) as unknown as Reorder<TTree, TItem>, [tree, status, options.levels, options.crossParent, getItemId, getItemLabel, options.canDrag, options.canDrop, labels, beginDrag, endDrag]);
 };

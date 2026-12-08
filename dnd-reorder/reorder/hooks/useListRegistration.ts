@@ -6,7 +6,7 @@ type UseListRegistrationParams = {
   scope: ReorderScopeValue;
   type: string;
   parentId: string;
-  items: any[];
+  items: unknown[];
   renderItem: RenderItem;
 };
 

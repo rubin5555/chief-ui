@@ -9,25 +9,28 @@ export const insertAfter = (ids: string[], movedId: string, afterId: string | nu
   return [...otherIds.slice(0, insertIndex), movedId, ...otherIds.slice(insertIndex)];
 };
 
+/** The array in `field`, or empty. Values in the tree are unknown, so this is the one place that reads them as nodes. */
+const childrenOf = (node: TreeNode, field: string): TreeNode[] => (Array.isArray(node[field]) ? (node[field] as TreeNode[]) : []);
+
 /** The root has no id of its own: it is ROOT_ID. */
 const getParentId = (node: TreeNode, depth: number, getItemId: GetItemId): string =>
   depth === 0 ? ROOT_ID : getItemId(node);
 
 /** The items of one level under one parent (ROOT_ID for the top level). Empty when not found. */
-export const findChildren = (root: unknown, levelType: string, parentId: string, levels: Level[], getItemId: GetItemId): any[] => {
+export const findChildren = <TItem = unknown,>(root: unknown, levelType: string, parentId: string, levels: Level[], getItemId: GetItemId): TItem[] => {
   const levelDepth = levels.findIndex(level => level.type === levelType);
   if (levelDepth < 0) return [];
   const childrenField = levels[levelDepth].children;
-  let foundChildren: any[] | undefined;
+  let foundChildren: TItem[] | undefined;
 
   // Walk down level by level until reaching the parents of `levelType`.
   const walk = (node: TreeNode, depth: number) => {
     if (foundChildren) return;
     if (depth === levelDepth) {
-      if (getParentId(node, depth, getItemId) === parentId) foundChildren = node[childrenField] ?? [];
+      if (getParentId(node, depth, getItemId) === parentId) foundChildren = childrenOf(node, childrenField) as TItem[];
       return;
     }
-    for (const child of node[levels[depth].children] ?? []) walk(child, depth + 1);
+    for (const child of childrenOf(node, levels[depth].children)) walk(child, depth + 1);
   };
   walk(root as TreeNode, 0);
   return foundChildren ?? [];
@@ -38,14 +41,14 @@ export const applyMove = <TTree,>(root: TTree, move: Move, levels: Level[], getI
   const levelDepth = levels.findIndex(level => level.type === move.type);
   if (levelDepth < 0) return root;
   const childrenField = levels[levelDepth].children;
-  const movedItem = findChildren(root, move.type, move.fromParentId, levels, getItemId).find(item => getItemId(item) === move.itemId);
+  const movedItem = findChildren<TreeNode>(root, move.type, move.fromParentId, levels, getItemId).find(item => getItemId(item) === move.itemId);
   if (!movedItem) return root;
 
   const rebuild = (node: TreeNode, depth: number): TreeNode => {
     if (depth === levelDepth) {
       const parentId = getParentId(node, depth, getItemId);
       if (parentId !== move.fromParentId && parentId !== move.toParentId) return node;
-      let children: TreeNode[] = (node[childrenField] ?? []).filter((item: TreeNode) => getItemId(item) !== move.itemId);
+      let children = childrenOf(node, childrenField).filter(item => getItemId(item) !== move.itemId);
       if (parentId === move.toParentId) {
         const orderedIds = insertAfter(children.map(getItemId), move.itemId, move.afterId);
         const itemsById = new Map([...children, movedItem].map(item => [getItemId(item), item]));
@@ -54,7 +57,7 @@ export const applyMove = <TTree,>(root: TTree, move: Move, levels: Level[], getI
       return { ...node, [childrenField]: children };
     }
     const nestedField = levels[depth].children;
-    const nestedItems: TreeNode[] = node[nestedField] ?? [];
+    const nestedItems = childrenOf(node, nestedField);
     let hasChanged = false;
     const rebuiltItems = nestedItems.map(item => {
       const rebuiltItem = rebuild(item, depth + 1);

@@ -85,7 +85,7 @@ reorder/
 | Tree operations | `utils/tree.utils.ts` |
 
 **Conventions:**
-- Full variable names, arrow functions only.
+- Full variable names, arrow functions only, no `any`. Items are `unknown` inside the package, and the public API is generic (`useReorder<TTree, TItem>`), so the screen's types reach its callbacks.
 - One component per file, PascalCase (`SortableRow.tsx`), in a folder named after the component.
 - Hooks, types, consts and utils in their own folders, named `x.types.ts`, `x.consts.ts`, `x.utils.ts`, `useX.ts`.
 - A comment wherever the reason is not obvious from the code.

@@ -5,7 +5,7 @@ import { StaticHandle } from '../DragHandle/StaticHandle';
 type LiftedItemProps = {
   activeDrag: ActiveDrag | null;
   registeredLists: Map<string, RegisteredList>;
-  itemsByKey: Map<string, any>;
+  itemsByKey: Map<string, unknown>;
 };
 
 /** The copy that follows the pointer: the item itself, rendered by its own renderItem, at full size. */

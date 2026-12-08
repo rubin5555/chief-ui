@@ -1,11 +1,11 @@
 import { useCallback, useRef } from 'react';
-import type { Reorder } from '../types/reorder.types';
+import type { AnyReorder } from '../types/reorder.types';
 import type { ActiveDrag } from '../types/scope.types';
 import type { IsDropTarget } from '../utils/collision.utils';
 
 type UseDropRulesParams = {
-  reorder: Reorder;
-  itemsByKey: Map<string, any>;
+  reorder: AnyReorder;
+  itemsByKey: Map<string, unknown>;
 };
 
 /** Decides which droppables may receive the dragged item: same level, crossParent, and the screen's canDrop. */

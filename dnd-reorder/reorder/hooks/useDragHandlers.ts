@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { DragEndEvent, DragOverEvent, DragStartEvent } from '@dnd-kit/core';
 import { DRAGGING_BODY_CLASS } from '../consts/drag.consts';
-import type { Reorder } from '../types/reorder.types';
+import type { AnyReorder } from '../types/reorder.types';
 import type { Move } from '../types/tree.types';
 import type { DroppableData, ListOrders, RegisteredList } from '../types/scope.types';
 import { findListKeyOfItem } from '../utils/itemKey.utils';
@@ -11,7 +11,7 @@ import type { DragState } from './useDragState';
 type UseDragHandlersParams = {
   dragState: DragState;
   registeredLists: Map<string, RegisteredList>;
-  reorder: Reorder;
+  reorder: AnyReorder;
   /** Called when a drag starts, to reset per-drag caches. */
   onDragStarted: () => void;
   /** Called when the item moves into another list. */

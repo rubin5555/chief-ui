@@ -3,8 +3,8 @@ import type { RenderItem } from '../../types/scope.types';
 import { StaticHandle } from '../DragHandle/StaticHandle';
 
 type PreviewSortableListProps = {
-  items: any[];
-  getItemId: (item: any) => string;
+  items: unknown[];
+  getItemId: (item: unknown) => string;
   renderItem: RenderItem;
   className?: string;
   empty?: ReactNode;

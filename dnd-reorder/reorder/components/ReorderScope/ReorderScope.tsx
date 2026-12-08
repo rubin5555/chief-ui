@@ -11,25 +11,27 @@ import { useDragState } from '../../hooks/useDragState';
 import { useDropRules } from '../../hooks/useDropRules';
 import { useKeyboardCoordinates } from '../../hooks/useKeyboardCoordinates';
 import { useServiceStyles } from '../../hooks/useServiceStyles';
-import type { Reorder } from '../../types/reorder.types';
+import type { AnyReorder, Reorder } from '../../types/reorder.types';
 import type { RegisteredList } from '../../types/scope.types';
 import { buildAccessibility } from '../../utils/accessibility.utils';
 import { LiftedItem } from './LiftedItem';
 
-type ReorderScopeProps = {
-  reorder: Reorder;
+type ReorderScopeProps<TTree, TItem> = {
+  reorder: Reorder<TTree, TItem>;
   /** Class for the wrapper. Also put on the lifted copy (rendered in <body>), so your design applies to both. */
   className?: string;
   children: ReactNode;
 };
 
 /** One per screen. Wraps everything that can be reordered. */
-export const ReorderScope = ({ reorder, className, children }: ReorderScopeProps) => {
+export const ReorderScope = <TTree, TItem>({ reorder: typedReorder, className, children }: ReorderScopeProps<TTree, TItem>) => {
   'use no memo'; // React Compiler: keep as written (refs are read and written during render).
+  // Inside the package items are opaque: they are only passed back to your own callbacks.
+  const reorder = typedReorder as unknown as AnyReorder;
   useServiceStyles();
   // Filled by every SortableList during render (see useListRegistration).
   const registeredLists = useRef(new Map<string, RegisteredList>()).current;
-  const itemsByKey = useRef(new Map<string, any>()).current;
+  const itemsByKey = useRef(new Map<string, unknown>()).current;
 
   const dragState = useDragState();
   const { isDropTarget, clearDropRuleCache } = useDropRules({ reorder, itemsByKey });
@@ -49,7 +51,7 @@ export const ReorderScope = ({ reorder, className, children }: ReorderScopeProps
   );
   const getItemName = (itemKey: unknown) => {
     const item = itemsByKey.get(String(itemKey));
-    return (item && reorder.getLabel(item)) || reorder.labels.unnamed;
+    return (item !== undefined && reorder.getLabel(item)) || reorder.labels.unnamed;
   };
 
   const { listOrders, activeDrag } = dragState;
