@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { TopNavbar } from '../components/TopNavbar';
 import {
-  ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Plus, RotateCcw,
+  ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Plus, RotateCcw, XCircle,
   Undo2, Redo2,
   Bold, Italic, Underline, Strikethrough, Highlighter,
   AlignRight, AlignCenter, AlignLeft, AlignJustify,
@@ -2534,11 +2535,13 @@ function FilterPanel({ onClose, appliedFilters, onApply }: { onClose: () => void
 
 const APPROVAL_RANKS = ['סא״ל', 'אל״ם', 'תא״ל', 'אלוף', 'רא״ל'];
 
-const MOCK_ROUND_STAGES = [
-  { rank: 'סא״ל', users: ['כהן א.', 'לוי מ.'], status: 'pending' as const, type: 'approver' as const },
-  { rank: 'אל״ם', users: ['גולן ד.'], status: 'waiting' as const, type: 'approver' as const },
-  { rank: 'חמ״ל צפון', users: ['רנ"ג כהן א.', 'סמ"ר לוי מ.'], status: 'waiting' as const, type: 'hml' as const },
-  { rank: 'חמ״ל דרום', users: ['סמ"ר גולן ד.', 'רנ"ג פרץ י.'], status: 'waiting' as const, type: 'hml' as const },
+export type RoundStage = { rank: string; users: string[]; type: 'approver' | 'hml' };
+
+const MOCK_ROUND_STAGES: RoundStage[] = [
+  { rank: 'סא״ל', users: ['כהן א.', 'לוי מ.'], type: 'approver' },
+  { rank: 'אל״ם', users: ['גולן ד.'], type: 'approver' },
+  { rank: 'חמ״ל צפון', users: ['רנ"ג כהן א.', 'סמ"ר לוי מ.'], type: 'hml' },
+  { rank: 'חמ״ל דרום', users: ['סמ"ר גולן ד.', 'רנ"ג פרץ י.'], type: 'hml' },
 ];
 
 const MOCK_DOC_SECTIONS = ['מטרה ורקע', 'הגדרות ומונחים', 'נהלים ותהליכים', 'הוראות ביצוע', 'נספחים'];
@@ -2623,20 +2626,89 @@ function ViduyKabalahModal({ onClose, onSend }: { onClose: () => void; onSend: (
   );
 }
 
-export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDistribute, orderNum = '001', updateNum = '1' }: {
+// ── Approval round dialog ─────────────────────────────────────────────────────
+// One stage at a time: who may approve, the approver's signature and an optional
+// general note. The stage area has a fixed height so the dialog never jumps in size
+// when switching between stages or after approving.
+const ROUND_STAGE_AREA_H = 252;
+const ROUND_NOTE_H = 72;
+const ROUND_SIG_H = 72;
+
+export type StageApproval = { name: string; signatureData: string | null; note: string; at: string };
+
+function SignatureMark({ name }: { name: string }) {
+  return (
+    <div className="relative flex items-center justify-center">
+      {/* Rubber stamp */}
+      <svg width="64" height="64" viewBox="0 0 90 90" fill="none" style={{ position: 'absolute', opacity: 0.5 }}>
+        <circle cx="45" cy="45" r="40" stroke="#1B3A6B" strokeWidth="2.5" strokeDasharray="5 2"/>
+        <circle cx="45" cy="45" r="33" stroke="#1B3A6B" strokeWidth="1.5"/>
+        <text x="45" y="42" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1B3A6B" fontFamily="serif">אושר</text>
+        <text x="45" y="56" textAnchor="middle" fontSize="8" fill="#1B3A6B" fontFamily="serif">{name}</text>
+      </svg>
+      {/* Handwritten signature on top */}
+      <svg width="110" height="40" viewBox="0 0 130 50" fill="none" style={{ position: 'relative', zIndex: 1 }}>
+        <path d="M10 36 Q24 12 38 26 Q52 40 66 18 Q80 2 94 22 Q108 40 122 14" stroke="#1a1a1a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
+        <path d="M18 43 Q50 35 82 41 Q106 46 122 38" stroke="#1a1a1a" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.3"/>
+      </svg>
+    </div>
+  );
+}
+
+/** Centered confirmation card, same look as the system's other confirm dialogs. */
+function RoundConfirm({ icon, iconBg, title, text, children, cancelLabel = 'ביטול', okLabel, okColor, okDisabled, onCancel, onOk }: {
+  icon: React.ReactNode; iconBg: string; title: string; text: string; children?: React.ReactNode;
+  cancelLabel?: string; okLabel: string; okColor: string; okDisabled?: boolean; onCancel: () => void; onOk: () => void;
+}) {
+  return createPortal(
+    <div className="fixed inset-0 z-[100000] flex items-center justify-center p-4"
+      style={{ background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(2px)' }} onClick={onCancel}>
+      <div dir="rtl" role="alertdialog" className="bg-white rounded-3xl shadow-2xl px-8 py-7 flex flex-col gap-3.5"
+        style={{ width: 400, maxWidth: '100%' }} onClick={e => e.stopPropagation()}>
+        <div className="w-11 h-11 rounded-full flex items-center justify-center self-center" style={{ background: iconBg }}>{icon}</div>
+        <p className="text-base font-bold text-gray-900 text-center">{title}</p>
+        <p className="text-sm text-gray-600 text-center leading-relaxed">{text}</p>
+        {children}
+        <div className="flex gap-3 mt-1">
+          <button onClick={onCancel}
+            className="flex-1 py-2.5 rounded-2xl text-sm font-medium text-gray-600 bg-white border border-gray-200 hover:bg-gray-50 transition-colors">
+            {cancelLabel}
+          </button>
+          <button onClick={onOk} disabled={okDisabled}
+            className="flex-1 py-2.5 rounded-2xl text-sm font-semibold text-white transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+            style={{ background: okColor }}>
+            {okLabel}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDistribute, orderNum = '001', updateNum = '1', canEditRound = false, onEditRound, stages = MOCK_ROUND_STAGES, initialApprovals = {} }: {
   onClose: () => void;
-  onApprove: (sig: ApproverSig) => void;
-  onReject: () => void;
+  onApprove: (sig: ApproverSig, stageIdx: number, approval: StageApproval) => void;
+  /** The round's stages, as set up when the round was created. */
+  stages?: RoundStage[];
+  /** Approvals already given (kept by the page so they survive closing the dialog). */
+  initialApprovals?: Record<number, StageApproval>;
+  onReject: (reason: string) => void;
   docName: string;
   onDistribute: (overwrittenCount: number) => void;
   orderNum?: string;
   updateNum?: string;
+  /** Only the document's editor may send the round back to editing. */
+  canEditRound?: boolean;
+  /** Called after the editor confirms that editing the round resets all approvals. */
+  onEditRound?: () => void;
 }) {
-  const stages = MOCK_ROUND_STAGES;
   const approverStages = stages.filter(s => s.type === 'approver');
   const hmlStages = stages.filter(s => s.type === 'hml');
   const firstHmlIdx = stages.findIndex(s => s.type === 'hml');
-  const activeStageIndex = approverStages.findIndex(s => s.status === 'pending');
+  // The active stage is the first approver stage nobody approved yet (or the last one, when all did)
+  const firstOpen = approverStages.findIndex((_, i) => !(i in initialApprovals));
+  const initialActive = firstOpen === -1 ? Math.max(0, approverStages.length - 1) : firstOpen;
 
   // Timeline shows approver dots + one "חמ״ל" dot
   const timelineItems = [
@@ -2644,16 +2716,16 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
     ...(hmlStages.length > 0 ? [{ label: 'חמ״ל', stagesIdx: firstHmlIdx }] : []),
   ];
 
-  const [selectedStageIdx, setSelectedStageIdx] = useState(activeStageIndex >= 0 ? activeStageIndex : 0);
-  const [userInStage, setUserInStage] = useState(0);
-  const [userNotes, setUserNotes] = useState<Record<string, string>>({});
-  const [approvedIdxs, setApprovedIdxs] = useState<Set<number>>(new Set());
-  const [currentActiveIdx, setCurrentActiveIdx] = useState(activeStageIndex >= 0 ? activeStageIndex : 0);
-  const [showRejectForm, setShowRejectForm] = useState(false);
-  const [rejectReason, setRejectReason] = useState('');
-  const [showDistributePrompt, setShowDistributePrompt] = useState(false);
+  const [activeIdx, setActiveIdx] = useState(initialActive);       // the stage whose turn it is
+  const [selectedIdx, setSelectedIdx] = useState(initialActive);   // the stage shown in the dialog
+  const [approvals, setApprovals] = useState<Record<number, StageApproval>>(initialApprovals);
+  const [note, setNote] = useState('');
   const [signatureData, setSignatureData] = useState<string | null>(null);
   const [showSigMenu, setShowSigMenu] = useState(false);
+  const [showReject, setShowReject] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [showEditWarning, setShowEditWarning] = useState(false);
+  const [showDistributePrompt, setShowDistributePrompt] = useState(false);
   const sigMenuRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!showSigMenu) return;
@@ -2663,214 +2735,301 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
   }, [showSigMenu]);
   const USER_SIGNATURES = ['חתימה ראשית', 'חתימה רשמית', 'חתימת שדה'];
 
-  const isHmlSelected = stages[selectedStageIdx]?.type === 'hml';
-  const currentStage = stages[selectedStageIdx];
-  const noteKey = `${selectedStageIdx}-${userInStage}`;
+  const activeStage = stages[activeIdx];
+  const selected = stages[selectedIdx];
+  const isHmlSelected = selected?.type === 'hml';
+  const activeApproved = activeIdx in approvals;
+  const isLastApprover = activeIdx === approverStages.length - 1;
+  const viewingActive = selectedIdx === activeIdx;
+  const selectedApproval = approvals[selectedIdx];
+  const approvedList = Object.entries(approvals).map(([i, a]) => ({ rank: stages[Number(i)].rank, ...a }));
 
-  // For HML: arrows navigate between HML stages; for approvers: navigate between users
-  const canPrev = isHmlSelected ? selectedStageIdx > firstHmlIdx : userInStage > 0;
-  const canNext = isHmlSelected ? selectedStageIdx < stages.length - 1 : userInStage < currentStage.users.length - 1;
-  const goPrev = () => isHmlSelected ? (setSelectedStageIdx(p => p - 1), setUserInStage(0)) : setUserInStage(p => p - 1);
-  const goNext = () => isHmlSelected ? (setSelectedStageIdx(p => p + 1), setUserInStage(0)) : setUserInStage(p => p + 1);
-
-  const isApproved = (stageIdx: number) => approvedIdxs.has(stageIdx);
-  const isActive = (stageIdx: number) => stageIdx === currentActiveIdx;
-
-  const tlDotBg = (stageIdx: number) =>
-    isApproved(stageIdx) ? '#16a34a' : isActive(stageIdx) ? '#1B3A6B' : '#d1d5db';
-  const tlLabelColor = (stageIdx: number) =>
-    isApproved(stageIdx) ? '#16a34a' : isActive(stageIdx) ? '#1B3A6B' : '#9ca3af';
-  const tlSelected = (stagesIdx: number) =>
-    stagesIdx === selectedStageIdx || (isHmlSelected && stages[stagesIdx]?.type === 'hml');
-
-  const selectTimeline = (stagesIdx: number) => { setSelectedStageIdx(stagesIdx); setUserInStage(0); };
-
-  const carouselDots = isHmlSelected ? hmlStages.map((_, i) => firstHmlIdx + i) : currentStage.users.map((_, i) => i);
-  const carouselActive = isHmlSelected ? selectedStageIdx - firstHmlIdx : userInStage;
-  const carouselLabel = isHmlSelected ? currentStage.rank : currentStage.users[userInStage];
+  const isApproved = (i: number) => i in approvals;
+  const isActive = (i: number) => i === activeIdx && !isApproved(i);
+  const dotBg = (i: number) => isApproved(i) ? '#16a34a' : isActive(i) ? '#1B3A6B' : '#d1d5db';
+  const labelColor = (i: number) => isApproved(i) ? '#15803d' : isActive(i) ? '#1B3A6B' : '#6b7280';
+  const isSelected = (i: number) => i === selectedIdx || (isHmlSelected && stages[i]?.type === 'hml');
 
   const handleApprove = () => {
-    onApprove({ rank: currentStage.rank, name: carouselLabel, signatureData });
-    setSignatureData(null);
-    const next = new Set(approvedIdxs);
-    next.add(currentActiveIdx);
-    setApprovedIdxs(next);
-    const nextActive = currentActiveIdx + 1;
-    if (nextActive < approverStages.length) {
-      setCurrentActiveIdx(nextActive);
-      setSelectedStageIdx(nextActive);
-      setUserInStage(0);
-    } else {
-      setShowDistributePrompt(true);
-    }
+    // Mock: the logged-in user is the first authorized approver of the active stage.
+    // Approving always leaves a signature: the one picked, or the approver's main signature.
+    const name = activeStage.users[0] ?? activeStage.rank;
+    const sig = signatureData ?? USER_SIGNATURES[0];
+    const now = new Date();
+    const at = `${now.toLocaleDateString('he-IL')} ${now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
+    const approval: StageApproval = { name, signatureData: sig, note: note.trim(), at };
+    setApprovals(prev => ({ ...prev, [activeIdx]: approval }));
+    onApprove({ rank: activeStage.rank, name, signatureData: sig }, activeIdx, approval);
+    setSelectedIdx(activeIdx);
   };
 
-  return (
-    <div className="fixed inset-0 z-[99999] flex items-center justify-center"
-      style={{ background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(2px)' }}>
-      <div dir="rtl" className="bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden relative" style={{ width: 580, maxHeight: '90vh' }}>
-        {/* Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100 flex-shrink-0">
-          <h2 className="text-base font-semibold text-gray-800">סבב אישורים</h2>
-          <button onClick={onClose} className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors">
-            <X className="w-4 h-4" />
-          </button>
-        </div>
+  // "הבא": move to the next approver, or open distribution after the last one
+  const handleNext = () => {
+    if (isLastApprover) { setShowDistributePrompt(true); return; }
+    const next = activeIdx + 1;
+    setActiveIdx(next);
+    setSelectedIdx(next);
+    setNote('');
+    setSignatureData(null);
+  };
 
-        <div className="flex-1 overflow-y-auto px-6 py-5 flex flex-col gap-5">
-          {/* Clickable timeline — approver dots + one חמ״ל dot */}
-          <div className="flex items-center">
-            {timelineItems.map((item, ti) => (
-              <React.Fragment key={item.label}>
-                <button onClick={() => selectTimeline(item.stagesIdx)}
-                  className="flex flex-col items-center gap-1 group" style={{ minWidth: 64 }}>
-                  <div className="w-4 h-4 rounded-full transition-all group-hover:scale-110 flex items-center justify-center flex-shrink-0"
-                    style={{ background: tlSelected(item.stagesIdx) ? '#1B3A6B' : tlDotBg(item.stagesIdx) }}>
-                    {isApproved(item.stagesIdx) && !tlSelected(item.stagesIdx) && (
-                      <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />
-                    )}
-                  </div>
-                  <span className="text-[10px] font-semibold whitespace-nowrap transition-colors"
-                    style={{ color: tlSelected(item.stagesIdx) ? '#1B3A6B' : tlLabelColor(item.stagesIdx) }}>{item.label}</span>
-                </button>
-                {ti < timelineItems.length - 1 && <div className="flex-1 h-px" style={{ background: '#d1d5db', minWidth: 20 }} />}
-              </React.Fragment>
+  const fieldLabel = (optional: boolean) => (
+    <span className="flex items-center gap-1.5 text-xs font-semibold text-gray-600">
+      <MessageSquare className="w-3.5 h-3.5 text-[#1B3A6B]" /> הערה כללית
+      {optional && <span className="font-normal text-gray-500">(לא חובה)</span>}
+    </span>
+  );
+
+  const renderStage = () => {
+    if (isHmlSelected) {
+      return (
+        <div className="flex flex-col gap-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-gray-800">חמ״ל</span>
+            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">לאחר סיום האישורים</span>
+          </div>
+          <div className="flex flex-col gap-2">
+            {hmlStages.map(h => (
+              <div key={h.rank} className="flex items-start gap-2 text-xs">
+                <span className="font-semibold text-gray-700 whitespace-nowrap">{h.rank}:</span>
+                <span className="text-gray-500">{h.users.join(', ')}</span>
+              </div>
             ))}
           </div>
+        </div>
+      );
+    }
 
-          {/* Notes carousel */}
-          <div className="border border-gray-200 rounded-xl p-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <button onClick={goNext} className="p-1 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors disabled:opacity-30" disabled={!canNext}>
-                <ChevronLeft className="w-4 h-4 rotate-180" />
-              </button>
-              <div className="flex flex-col items-center gap-0.5">
-                <span className="text-sm font-semibold text-gray-800">{currentStage.rank}</span>
-                {!isHmlSelected && <span className="text-[10px] text-gray-400">{carouselLabel}</span>}
-              </div>
-              <button onClick={goPrev} className="p-1 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors disabled:opacity-30" disabled={!canPrev}>
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-            </div>
-            {carouselDots.length > 1 && (
-              <div className="flex justify-center gap-1.5 -mt-1">
-                {carouselDots.map((_, i) => (
-                  <button key={i}
-                    onClick={() => isHmlSelected ? (setSelectedStageIdx(firstHmlIdx + i), setUserInStage(0)) : setUserInStage(i)}
-                    className="rounded-full transition-all"
-                    style={{ width: i === carouselActive ? 16 : 6, height: 6, background: i === carouselActive ? '#1B3A6B' : '#d1d5db' }} />
-                ))}
-              </div>
+    const editable = viewingActive && !selectedApproval;
+    const waiting = !selectedApproval && !viewingActive;
+    return (
+      <div className="flex flex-col gap-4">
+        {/* Stage head: rank + status, then who may approve / who approved */}
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-semibold text-gray-800">
+              {selected.rank}
+              {selectedIdx === activeIdx && <span className="text-[11px] font-medium text-gray-500"> · השלב שלך</span>}
+            </span>
+            {selectedApproval ? (
+              <span className="flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: '#dcfce7', color: '#15803d' }}>
+                <Check className="w-3 h-3" strokeWidth={3} /> אושר
+              </span>
+            ) : waiting ? (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-gray-100 text-gray-500">טרם הגיע תורו</span>
+            ) : (
+              <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full" style={{ background: '#e0e7ff', color: '#1B3A6B' }}>ממתין לאישור</span>
             )}
-            <textarea value={userNotes[noteKey] ?? ''} onChange={e => setUserNotes(prev => ({ ...prev, [noteKey]: e.target.value }))}
-              placeholder={`הערות ${carouselLabel}...`} dir="rtl" rows={3}
-              className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-700 resize-none outline-none focus:border-gray-300 transition-colors placeholder-gray-300" />
-
-            {/* Section comment — inside card, right aligned */}
-            <button onClick={onClose} className="flex items-center gap-1.5 text-sm font-semibold text-[#1B3A6B] hover:underline self-start">
-              <Plus className="w-4 h-4" /> הוספת הערה לתיקון סעיף
-            </button>
-
-            {/* Signature area */}
-            <div className="flex flex-col gap-1.5 mt-1">
-              <span className="text-xs font-semibold text-gray-600">חתימת המאשר</span>
-              <div className="rounded-xl flex flex-col items-center justify-between overflow-hidden px-4 py-3 relative"
-                style={{ background: '#F3F4F6', height: 130 }}>
-                <div className="flex-1 flex items-center justify-center w-full relative">
-                  {signatureData ? (
-                    <div className="relative flex items-center justify-center">
-                      {/* Rubber stamp */}
-                      <svg width="90" height="90" viewBox="0 0 90 90" fill="none" style={{ position: 'absolute', opacity: 0.55 }}>
-                        <circle cx="45" cy="45" r="40" stroke="#1B3A6B" strokeWidth="2.5" strokeDasharray="5 2"/>
-                        <circle cx="45" cy="45" r="33" stroke="#1B3A6B" strokeWidth="1.5"/>
-                        <text x="45" y="42" textAnchor="middle" fontSize="11" fontWeight="700" fill="#1B3A6B" fontFamily="serif">אושר</text>
-                        <text x="45" y="56" textAnchor="middle" fontSize="8" fill="#1B3A6B" fontFamily="serif">{carouselLabel}</text>
-                      </svg>
-                      {/* Handwritten signature on top */}
-                      <svg width="130" height="50" viewBox="0 0 130 50" fill="none" style={{ position: 'relative', zIndex: 1 }}>
-                        <path d="M10 36 Q24 12 38 26 Q52 40 66 18 Q80 2 94 22 Q108 40 122 14" stroke="#1a1a1a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" fill="none"/>
-                        <path d="M18 43 Q50 35 82 41 Q106 46 122 38" stroke="#1a1a1a" strokeWidth="1" strokeLinecap="round" fill="none" opacity="0.3"/>
-                      </svg>
-                    </div>
-                  ) : (
-                    <span className="text-xs text-gray-400">אין חתימה</span>
-                  )}
-                </div>
-                <div ref={sigMenuRef} className="flex items-center gap-2 self-start relative">
-                  <button onClick={() => setShowSigMenu(o => !o)}
-                    className="text-[11px] font-medium text-gray-500 hover:text-[#1B3A6B] transition-colors">בחירת חתימה</button>
-                  <span className="text-[11px] text-gray-300">|</span>
-                  <button onClick={() => setSignatureData(null)}
-                    className="text-[11px] text-gray-500 hover:text-red-400 transition-colors">נקה חתימה</button>
-                  {showSigMenu && (
-                    <div className="absolute bottom-full mb-2 right-0 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-20" style={{ minWidth: 150 }}>
-                      {USER_SIGNATURES.map(sig => (
-                        <button key={sig} type="button"
-                          onClick={() => { setSignatureData(sig); setShowSigMenu(false); }}
-                          className="w-full text-right px-4 py-2 text-xs text-gray-700 hover:bg-gray-50 transition-colors"
-                          style={{ fontWeight: signatureData === sig ? 600 : 400, color: signatureData === sig ? '#1B3A6B' : undefined }}>
-                          {sig}
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
           </div>
-
+          {selectedApproval ? (
+            <div className="text-xs text-gray-600">
+              אושר ע״י <span className="font-semibold text-gray-800">{selected.rank} {selectedApproval.name}</span>
+              <span className="text-gray-500"> · {selectedApproval.at}</span>
+            </div>
+          ) : (
+            <div className="text-xs text-gray-700"><span className="text-gray-500">מורשים לאשר: </span>{selected.users.join(', ')}</div>
+          )}
         </div>
 
-        {/* Footer */}
-        <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 flex-shrink-0">
-          <button onClick={onClose} className="px-5 py-2 rounded-full text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">
-            ביטול
-          </button>
-          <div className="flex gap-3">
-            <button onClick={() => setShowRejectForm(true)}
-              className="px-5 py-2 rounded-full text-sm font-semibold border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors">
-              דחה
-            </button>
-            <button onClick={handleApprove}
-              className="px-6 py-2 rounded-full text-sm font-semibold text-white transition-all hover:opacity-90"
-              style={{ background: '#1B3A6B' }}>
-              אשר
-            </button>
-          </div>
-        </div>
-
-        {/* Reject reason overlay */}
-        {showRejectForm && (
-          <div className="absolute inset-0 z-10 flex flex-col justify-end rounded-2xl overflow-hidden"
-            style={{ background: 'rgba(15,23,42,0.35)' }}>
-            <div dir="rtl" className="bg-white rounded-t-2xl px-6 py-5 flex flex-col gap-4 shadow-2xl">
-              <h3 className="text-sm font-semibold text-gray-800">סיבת הדחייה</h3>
-              <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)}
-                placeholder="פרט את סיבת הדחייה..."
-                dir="rtl" rows={4} autoFocus
-                className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-700 resize-none outline-none focus:border-gray-300 transition-colors placeholder-gray-300" />
-              <div className="flex gap-3 justify-end">
-                <button onClick={() => setShowRejectForm(false)}
-                  className="px-5 py-2 rounded-full text-sm font-medium text-gray-500 border border-gray-200 hover:bg-gray-50 transition-colors">
-                  ביטול
-                </button>
-                <button onClick={() => { setShowRejectForm(false); onReject(); }}
-                  className="px-6 py-2 rounded-full text-sm font-semibold text-white transition-all hover:opacity-90"
-                  style={{ background: '#dc2626' }}>
-                  דחייה
-                </button>
-              </div>
+        {/* Signature */}
+        {editable ? (
+          <div className="flex items-center gap-3 rounded-xl px-4" style={{ background: '#F3F4F6', height: ROUND_SIG_H }}>
+            <div className="flex-1 flex items-center justify-center">
+              {signatureData ? <SignatureMark name={selected.users[0]} /> : <span className="text-xs text-gray-500">בחר חתימה</span>}
             </div>
+            <div ref={sigMenuRef} className="flex flex-col items-start gap-1 relative">
+              <button onClick={() => setShowSigMenu(o => !o)}
+                className="text-[11px] font-semibold text-[#1B3A6B] hover:underline">{signatureData ? 'החלפת חתימה' : 'בחירת חתימה'}</button>
+              {signatureData && (
+                <button onClick={() => setSignatureData(null)} className="text-[11px] text-gray-500 hover:text-red-500">נקה</button>
+              )}
+              {showSigMenu && (
+                <div className="absolute top-full mt-1 left-0 bg-white rounded-xl shadow-lg border border-gray-100 py-1 z-20" style={{ minWidth: 150 }}>
+                  {USER_SIGNATURES.map(sig => (
+                    <button key={sig} type="button"
+                      onClick={() => { setSignatureData(sig); setShowSigMenu(false); }}
+                      className="w-full text-right px-4 py-2 text-xs text-gray-700 hover:bg-gray-50 transition-colors"
+                      style={{ fontWeight: signatureData === sig ? 600 : 400, color: signatureData === sig ? '#1B3A6B' : undefined }}>
+                      {sig}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="flex items-center justify-center rounded-xl" style={{ background: '#F3F4F6', height: ROUND_SIG_H }}>
+            {selectedApproval?.signatureData
+              ? <SignatureMark name={selectedApproval.name} />
+              : <span className="text-xs text-gray-500">טרם נחתם</span>}
           </div>
         )}
 
-        {/* Distribute prompt overlay */}
+        {/* General note: always the same box height, editable only on your own pending stage */}
+        <div className="flex flex-col gap-1.5">
+          {fieldLabel(editable)}
+          {editable ? (
+            <textarea value={note} onChange={e => setNote(e.target.value)}
+              placeholder="הערה שתוצג לשאר המאשרים ולעורכי המסמך..." dir="rtl"
+              className="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm text-gray-700 resize-none outline-none focus:border-gray-300 transition-colors placeholder-gray-400 leading-relaxed"
+              style={{ height: ROUND_NOTE_H }} />
+          ) : (
+            <p className="w-full rounded-xl border border-gray-100 px-3 py-2 text-sm leading-relaxed overflow-y-auto m-0"
+              style={{ height: ROUND_NOTE_H, background: '#F9FAFB', color: selectedApproval?.note ? '#1f2937' : '#6b7280' }}>
+              {selectedApproval ? (selectedApproval.note || 'לא נכתבה הערה') : 'טרם נכתבה הערה'}
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  };
+
+  // Footer depends on what is shown: your pending stage, your approved stage, or another stage
+  const renderFooter = () => {
+    if (!viewingActive) {
+      return (
+        <div className="flex items-center justify-end px-6 py-3 border-t border-gray-100 flex-shrink-0">
+          <button onClick={() => setSelectedIdx(activeIdx)}
+            className="px-5 py-2 rounded-full text-sm font-semibold border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors">
+            חזרה לשלב שלי
+          </button>
+        </div>
+      );
+    }
+    if (activeApproved) {
+      return (
+        <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100 flex-shrink-0">
+          <button onClick={onClose} className="px-3 py-2 rounded-full text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">
+            סגירה
+          </button>
+          <button onClick={handleNext}
+            className="flex items-center gap-1.5 px-6 py-2 rounded-full text-sm font-semibold text-white transition-all hover:opacity-90"
+            style={{ background: '#1B3A6B' }}>
+            הבא <ArrowLeft className="w-4 h-4" />
+          </button>
+        </div>
+      );
+    }
+    return (
+      <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100 flex-shrink-0">
+        <button onClick={onClose} className="px-3 py-2 rounded-full text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">
+          ביטול
+        </button>
+        <div className="flex gap-3">
+          <button onClick={() => setShowReject(true)}
+            className="px-5 py-2 rounded-full text-sm font-semibold border border-gray-300 text-gray-700 hover:bg-gray-50 transition-colors">
+            דחה
+          </button>
+          <button onClick={handleApprove}
+            className="px-6 py-2 rounded-full text-sm font-semibold text-white transition-all hover:opacity-90"
+            style={{ background: '#1B3A6B' }}>
+            אשר
+          </button>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="fixed inset-0 z-[99999] flex items-center justify-center p-4"
+      style={{ background: 'rgba(15,23,42,0.45)', backdropFilter: 'blur(2px)' }}>
+      <div dir="rtl" className="bg-white rounded-2xl shadow-2xl flex flex-col overflow-hidden relative" style={{ width: 580, maxWidth: '100%', maxHeight: '100%' }}>
+        {/* Header */}
+        <div className="flex items-center justify-between px-6 py-3.5 border-b border-gray-100 flex-shrink-0">
+          <h2 className="text-base font-semibold text-gray-800">סבב אישורים</h2>
+          <div className="flex items-center gap-1.5">
+            {canEditRound && onEditRound && (
+              <button onClick={() => setShowEditWarning(true)}
+                className="flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold text-[#1B3A6B] border border-gray-200 hover:bg-gray-50 transition-colors">
+                <PenLine className="w-3.5 h-3.5" /> עריכת הסבב
+              </button>
+            )}
+            <button onClick={onClose} aria-label="סגירה" className="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 transition-colors">
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="overflow-y-auto px-6 pt-4 pb-5 flex flex-col gap-4">
+          {/* Clickable timeline — approver dots + one חמ״ל dot */}
+          <div className="flex items-start">
+            {timelineItems.map((item, ti) => {
+              const i = item.stagesIdx;
+              const hasNote = !!approvals[i]?.note;
+              return (
+                <React.Fragment key={item.label}>
+                  <button onClick={() => setSelectedIdx(i)} className="flex flex-col items-center gap-1 group" style={{ minWidth: 64 }}>
+                    <span className="relative w-4 h-4 rounded-full transition-transform group-hover:scale-110 flex items-center justify-center flex-shrink-0"
+                      style={{ background: dotBg(i), boxShadow: isSelected(i) ? `0 0 0 3px #fff, 0 0 0 5px ${dotBg(i)}55` : undefined }}>
+                      {isApproved(i) && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
+                      {hasNote && (
+                        <span title="יש הערה" className="absolute -top-2 -left-3 w-[15px] h-[15px] rounded-full bg-white border border-gray-300 flex items-center justify-center">
+                          <MessageSquare className="w-2 h-2 text-[#1B3A6B]" />
+                        </span>
+                      )}
+                    </span>
+                    <span className={`text-[10px] whitespace-nowrap ${isSelected(i) ? 'font-bold' : 'font-semibold'}`} style={{ color: labelColor(i) }}>{item.label}</span>
+                  </button>
+                  {ti < timelineItems.length - 1 && (
+                    <div className="flex-1 h-px mt-2" style={{ background: isApproved(i) ? '#16a34a' : '#d1d5db', minWidth: 20 }} />
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </div>
+
+          {/* Stage area: fixed height so the dialog keeps its size */}
+          <div style={{ height: ROUND_STAGE_AREA_H }}>{renderStage()}</div>
+        </div>
+
+        {renderFooter()}
+
+        {/* Reject */}
+        {showReject && (
+          <RoundConfirm icon={<XCircle className="w-5 h-5" style={{ color: '#dc2626' }} />} iconBg="#fee2e2"
+            title="דחיית המסמך" text="המסמך יחזור לסטטוס ״בהכנה״ והסיבה תוצג לעורכים."
+            okLabel="דחיית המסמך" okColor="#dc2626" okDisabled={!rejectReason.trim()}
+            onCancel={() => setShowReject(false)}
+            onOk={() => { setShowReject(false); onReject(rejectReason.trim()); }}>
+            <label className="flex flex-col gap-1.5 text-xs font-semibold text-gray-600">
+              סיבת הדחייה
+              <textarea value={rejectReason} onChange={e => setRejectReason(e.target.value)} autoFocus rows={3} dir="rtl"
+                placeholder="פרט את סיבת הדחייה..."
+                className="w-full rounded-xl border border-gray-200 px-3.5 py-2.5 text-sm font-normal text-gray-700 resize-none outline-none focus:border-gray-300 transition-colors placeholder-gray-400" />
+            </label>
+          </RoundConfirm>
+        )}
+
+        {/* Edit the round — resets every approval given so far */}
+        {showEditWarning && (
+          <RoundConfirm icon={<AlertTriangle className="w-5 h-5" style={{ color: '#ea580c' }} />} iconBg="#ffedd5"
+            title="עריכת סבב האישורים" text="כל שינוי בסבב יאפס את כל האישורים שכבר ניתנו, והמאשרים יצטרכו לאשר מחדש."
+            okLabel="מעבר לעריכה" okColor="#1B3A6B"
+            onCancel={() => setShowEditWarning(false)}
+            onOk={() => { setShowEditWarning(false); onEditRound?.(); }}>
+            {approvedList.length > 0 && (
+              <div className="flex flex-col rounded-xl border border-gray-100 overflow-hidden" style={{ background: '#F9FAFB' }}>
+                {approvedList.map(a => (
+                  <div key={a.rank} className="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-gray-100 last:border-b-0">
+                    <span className="w-[18px] h-[18px] rounded-full flex items-center justify-center flex-shrink-0" style={{ background: '#16a34a' }}>
+                      <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />
+                    </span>
+                    <span className="flex-1 text-xs text-gray-700">{a.rank} {a.name} · אושר {a.at}</span>
+                    <span className="text-[11px] font-semibold" style={{ color: '#ea580c' }}>יתאפס</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </RoundConfirm>
+        )}
+
+        {/* Distribute prompt after the last approver */}
         {showDistributePrompt && (() => {
           const overwritten = getOverwrittenDrafts(orderNum, updateNum, docName);
           return (
             <DistributeConfirmModal
               docName={docName} orderNum={orderNum} updateNum={updateNum} overwritten={overwritten}
-              onCancel={() => { setShowDistributePrompt(false); onApprove(); }}
+              onCancel={() => setShowDistributePrompt(false)}
               onConfirm={() => onDistribute(overwritten.length)} />
           );
         })()}
@@ -2885,7 +3044,7 @@ const MOCK_HML_LIST = [
 ];
 const MOCK_APPROVER_USERS = ['כהן א.', 'לוי מ.', 'גולן ד.', 'פרץ י.', 'ישראלי ש.', 'רוזן ה.', 'מלמד ר.', 'דוד נ.'];
 
-function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: () => void }) {
+function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (stages: RoundStage[]) => void }) {
   const [selectedRank, setSelectedRank] = useState('');
   const [rankOpen, setRankOpen] = useState(false);
   const [stageUsers, setStageUsers] = useState<Record<string, string[]>>({});
@@ -2894,8 +3053,6 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
   const [selectedHmls, setSelectedHmls] = useState<string[]>([]);
   const [hmlOpen, setHmlOpen] = useState(false);
   const [expandedHmls, setExpandedHmls] = useState<Set<string>>(new Set());
-  const [notes, setNotes] = useState('');
-
   const rankIndex = APPROVAL_RANKS.indexOf(selectedRank);
   const activeRanks = rankIndex >= 0 ? APPROVAL_RANKS.slice(0, rankIndex + 1) : [];
 
@@ -2906,6 +3063,15 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
   };
   const removeUser = (rank: string, i: number) => {
     setStageUsers(prev => ({ ...prev, [rank]: prev[rank].filter((_, j) => j !== i) }));
+  };
+  const missingUsers = activeRanks.filter(r => !(stageUsers[r]?.length));
+  const canSubmit = activeRanks.length > 0 && missingUsers.length === 0;
+  const submit = () => {
+    if (!canSubmit) return;
+    onSubmit([
+      ...activeRanks.map(r => ({ rank: r, users: stageUsers[r], type: 'approver' as const })),
+      ...MOCK_HML_LIST.filter(h => selectedHmls.includes(h.id)).map(h => ({ rank: h.name, users: h.users, type: 'hml' as const })),
+    ]);
   };
   const toggleHml = (id: string) => setSelectedHmls(prev => prev.includes(id) ? prev.filter(h => h !== id) : [...prev, id]);
   const toggleExpandHml = (id: string) => setExpandedHmls(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -2946,9 +3112,26 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
             </div>
           </div>
 
-          {/* Timeline with inline add */}
-          {activeRanks.length > 0 && (
-            <div className="flex items-start px-2">
+          {/* Timeline with inline add — fixed slot with placeholder */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-gray-700">שלבי הסבב</label>
+          {activeRanks.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50/60 flex flex-col items-center justify-center gap-3 px-6" style={{ minHeight: 112 }}>
+              <div className="flex items-center w-full max-w-[260px]" aria-hidden>
+                {[0, 1, 2].map(i => (
+                  <React.Fragment key={i}>
+                    <div className="flex flex-col items-center gap-1.5">
+                      <div className="w-3 h-3 rounded-full bg-gray-200" />
+                      <div className="h-1.5 w-8 rounded-full bg-gray-200" />
+                    </div>
+                    {i < 2 && <div className="flex-1 border-t border-dashed border-gray-300 -mt-3 mx-1" />}
+                  </React.Fragment>
+                ))}
+              </div>
+              <span className="text-xs text-gray-400">בחר גורם מאשר כדי לראות כאן את שלבי הסבב</span>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-gray-100 bg-gray-50/60 flex items-start px-4 py-4" style={{ minHeight: 112 }}>
               {activeRanks.map((rank, i) => (
                 <React.Fragment key={rank}>
                   <div className="flex flex-col items-center gap-1 relative" style={{ minWidth: 72 }}>
@@ -2995,6 +3178,7 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
               ))}
             </div>
           )}
+          </div>
 
           {/* חמ״לים */}
           <div className="flex flex-col gap-1.5">
@@ -3015,7 +3199,7 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
                           style={{ width: 16, height: 16 }}>
                           {selectedHmls.includes(hml.id) && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
                         </button>
-                        <span className="flex-1 text-sm text-gray-700">{hml.name}</span>
+                        <span onClick={() => toggleHml(hml.id)} className="flex-1 text-sm text-gray-700 cursor-pointer select-none">{hml.name}</span>
                         <button onClick={() => toggleExpandHml(hml.id)} className="text-gray-400 hover:text-gray-600 transition-colors">
                           <ChevronDown className="w-3.5 h-3.5" style={{ transform: expandedHmls.has(hml.id) ? 'rotate(180deg)' : undefined }} />
                         </button>
@@ -3039,15 +3223,6 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
             </div>
           </div>
 
-          {/* הערות */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-gray-700">הערות</label>
-            <textarea value={notes} onChange={e => setNotes(e.target.value)}
-              placeholder="הוסף הערות לסבב האישורים..."
-              dir="rtl" rows={3}
-              className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-700 resize-none outline-none focus:border-gray-300 transition-colors placeholder-gray-300"
-            />
-          </div>
         </div>
 
         {/* Footer */}
@@ -3056,11 +3231,16 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
             className="px-5 py-2 rounded-full text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">
             ביטול
           </button>
-          <button onClick={onSubmit}
-            className="px-6 py-2 rounded-full text-sm font-semibold text-white transition-all hover:opacity-90"
-            style={{ background: '#1B3A6B' }}>
-            שליחה לאישור
-          </button>
+          <div className="flex items-center gap-3">
+            <button onClick={submit} disabled={!canSubmit}
+              className="px-6 py-2 rounded-full text-sm font-semibold text-white transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ background: '#1B3A6B' }}>
+              שליחה לאישור
+            </button>
+            {activeRanks.length > 0 && missingUsers.length > 0 && (
+              <span className="text-xs text-gray-400">יש לבחור מאשר לכל שלב ({missingUsers.join(', ')})</span>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -3491,6 +3671,9 @@ export function Edit({ navigate, doc }: EditProps) {
   const [showApprovalRound, setShowApprovalRound] = useState(false);
   const [showViduyKabalah, setShowViduyKabalah] = useState(false);
   const [approverSigs, setApproverSigs] = useState<ApproverSig[]>([]);
+  const [roundStages, setRoundStages] = useState<RoundStage[]>(MOCK_ROUND_STAGES);
+  const [roundApprovals, setRoundApprovals] = useState<Record<number, StageApproval>>({});
+  const [rejectInfo, setRejectInfo] = useState<{ reason: string; by: string } | null>(null);
   const [sigSectionRequired, setSigSectionRequired] = useState(false);
   const sigSectionRef = useRef<HTMLDivElement>(null);
   const [showDistributeModal, setShowDistributeModal] = useState(false);
@@ -3758,6 +3941,23 @@ export function Edit({ navigate, doc }: EditProps) {
               className="text-xs font-semibold underline underline-offset-2 transition-colors hover:opacity-70 whitespace-nowrap"
               style={{ color: '#92400E' }}>
               לצפייה במערכות
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Rejected in approval round */}
+      {rejectInfo && docStatus === 'בהכנה' && (
+        <div className="w-full flex-shrink-0 flex justify-center" style={{ paddingRight: 256, paddingTop: 6, paddingBottom: 2 }}>
+          <div dir="rtl" className="flex items-start gap-2.5 rounded-xl px-4 py-2.5"
+            style={{ width: '230mm', background: '#fef2f2', border: '1px solid #fecaca' }}>
+            <XCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: '#dc2626' }} />
+            <div className="flex-1 text-xs leading-relaxed" style={{ color: '#7f1d1d' }}>
+              <span className="font-semibold">המסמך נדחה בסבב האישורים{rejectInfo.by ? ` ע״י ${rejectInfo.by}` : ''}:</span>{' '}
+              {rejectInfo.reason}
+            </div>
+            <button onClick={() => setRejectInfo(null)} className="p-0.5 rounded hover:bg-red-100 transition-colors" style={{ color: '#991b1b' }} aria-label="סגירה">
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -5003,16 +5203,43 @@ export function Edit({ navigate, doc }: EditProps) {
       {showApprovalDetails && (
         <ApprovalDetailsModal
           onClose={() => setShowApprovalDetails(false)}
-          onSubmit={() => { setShowApprovalDetails(false); setDocStatus('בסבב אישורים'); }}
+          onSubmit={(stages) => {
+            setShowApprovalDetails(false);
+            setRoundStages(stages);
+            setRoundApprovals({});
+            setApproverSigs([]);
+            setRejectInfo(null);
+            setDocStatus('בסבב אישורים');
+          }}
         />
       )}
       {showApprovalRound && (
         <ApprovalRoundModal
           onClose={() => setShowApprovalRound(false)}
-          onApprove={(sig) => { setApproverSigs(prev => [...prev, sig]); }}
-          onReject={() => { setShowApprovalRound(false); setDocStatus('בהכנה'); }}
+          stages={roundStages}
+          initialApprovals={roundApprovals}
+          onApprove={(sig, idx, approval) => {
+            setApproverSigs(prev => [...prev, sig]);
+            setRoundApprovals(prev => ({ ...prev, [idx]: approval }));
+          }}
+          onReject={(reason) => {
+            const stage = roundStages.find((s, i) => s.type === 'approver' && !(i in roundApprovals));
+            setShowApprovalRound(false);
+            setRoundApprovals({});
+            setApproverSigs([]);
+            setRejectInfo({ reason, by: stage ? `${stage.rank} ${stage.users[0] ?? ''}`.trim() : '' });
+            setDocStatus('בהכנה');
+          }}
           onDistribute={(n) => { setShowApprovalRound(false); setOverwrittenCount(n); setDocStatus('מבצעית'); setShowShareModal(true); }}
           docName={docTitle} orderNum={distOrderNum} updateNum={distUpdateNum}
+          canEditRound
+          onEditRound={() => {
+            // Editing the round resets every approval: drop collected signatures and reopen the round setup
+            setShowApprovalRound(false);
+            setApproverSigs([]);
+            setRoundApprovals({});
+            setShowApprovalFlow(true);
+          }}
         />
       )}
       {showViduyKabalah && (
