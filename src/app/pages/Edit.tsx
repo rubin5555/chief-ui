@@ -3045,8 +3045,6 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
   const [selectedHmls, setSelectedHmls] = useState<string[]>([]);
   const [hmlOpen, setHmlOpen] = useState(false);
   const [expandedHmls, setExpandedHmls] = useState<Set<string>>(new Set());
-  const [notes, setNotes] = useState('');
-
   const rankIndex = APPROVAL_RANKS.indexOf(selectedRank);
   const activeRanks = rankIndex >= 0 ? APPROVAL_RANKS.slice(0, rankIndex + 1) : [];
 
@@ -3097,9 +3095,26 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
             </div>
           </div>
 
-          {/* Timeline with inline add */}
-          {activeRanks.length > 0 && (
-            <div className="flex items-start px-2">
+          {/* Timeline with inline add — fixed slot with placeholder */}
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-semibold text-gray-700">שלבי הסבב</label>
+          {activeRanks.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-gray-200 bg-gray-50/60 flex flex-col items-center justify-center gap-3 px-6" style={{ minHeight: 112 }}>
+              <div className="flex items-center w-full max-w-[260px]" aria-hidden>
+                {[0, 1, 2].map(i => (
+                  <React.Fragment key={i}>
+                    <div className="flex flex-col items-center gap-1.5">
+                      <div className="w-3 h-3 rounded-full bg-gray-200" />
+                      <div className="h-1.5 w-8 rounded-full bg-gray-200" />
+                    </div>
+                    {i < 2 && <div className="flex-1 border-t border-dashed border-gray-300 -mt-3 mx-1" />}
+                  </React.Fragment>
+                ))}
+              </div>
+              <span className="text-xs text-gray-400">בחר גורם מאשר כדי לראות כאן את שלבי הסבב</span>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-gray-100 bg-gray-50/60 flex items-start px-4 py-4" style={{ minHeight: 112 }}>
               {activeRanks.map((rank, i) => (
                 <React.Fragment key={rank}>
                   <div className="flex flex-col items-center gap-1 relative" style={{ minWidth: 72 }}>
@@ -3146,6 +3161,7 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
               ))}
             </div>
           )}
+          </div>
 
           {/* חמ״לים */}
           <div className="flex flex-col gap-1.5">
@@ -3190,15 +3206,6 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
             </div>
           </div>
 
-          {/* הערות */}
-          <div className="flex flex-col gap-1.5">
-            <label className="text-xs font-semibold text-gray-700">הערות</label>
-            <textarea value={notes} onChange={e => setNotes(e.target.value)}
-              placeholder="הוסף הערות לסבב האישורים..."
-              dir="rtl" rows={3}
-              className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm text-gray-700 resize-none outline-none focus:border-gray-300 transition-colors placeholder-gray-300"
-            />
-          </div>
         </div>
 
         {/* Footer */}
