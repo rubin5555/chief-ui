@@ -2535,11 +2535,13 @@ function FilterPanel({ onClose, appliedFilters, onApply }: { onClose: () => void
 
 const APPROVAL_RANKS = ['סא״ל', 'אל״ם', 'תא״ל', 'אלוף', 'רא״ל'];
 
-const MOCK_ROUND_STAGES = [
-  { rank: 'סא״ל', users: ['כהן א.', 'לוי מ.'], status: 'pending' as const, type: 'approver' as const },
-  { rank: 'אל״ם', users: ['גולן ד.'], status: 'waiting' as const, type: 'approver' as const },
-  { rank: 'חמ״ל צפון', users: ['רנ"ג כהן א.', 'סמ"ר לוי מ.'], status: 'waiting' as const, type: 'hml' as const },
-  { rank: 'חמ״ל דרום', users: ['סמ"ר גולן ד.', 'רנ"ג פרץ י.'], status: 'waiting' as const, type: 'hml' as const },
+export type RoundStage = { rank: string; users: string[]; type: 'approver' | 'hml' };
+
+const MOCK_ROUND_STAGES: RoundStage[] = [
+  { rank: 'סא״ל', users: ['כהן א.', 'לוי מ.'], type: 'approver' },
+  { rank: 'אל״ם', users: ['גולן ד.'], type: 'approver' },
+  { rank: 'חמ״ל צפון', users: ['רנ"ג כהן א.', 'סמ"ר לוי מ.'], type: 'hml' },
+  { rank: 'חמ״ל דרום', users: ['סמ"ר גולן ד.', 'רנ"ג פרץ י.'], type: 'hml' },
 ];
 
 const MOCK_DOC_SECTIONS = ['מטרה ורקע', 'הגדרות ומונחים', 'נהלים ותהליכים', 'הוראות ביצוע', 'נספחים'];
@@ -2632,7 +2634,7 @@ const ROUND_STAGE_AREA_H = 252;
 const ROUND_NOTE_H = 72;
 const ROUND_SIG_H = 72;
 
-type StageApproval = { name: string; signatureData: string | null; note: string; at: string };
+export type StageApproval = { name: string; signatureData: string | null; note: string; at: string };
 
 function SignatureMark({ name }: { name: string }) {
   return (
@@ -2684,9 +2686,13 @@ function RoundConfirm({ icon, iconBg, title, text, children, cancelLabel = 'בי
   );
 }
 
-export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDistribute, orderNum = '001', updateNum = '1', canEditRound = false, onEditRound }: {
+export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDistribute, orderNum = '001', updateNum = '1', canEditRound = false, onEditRound, stages = MOCK_ROUND_STAGES, initialApprovals = {} }: {
   onClose: () => void;
-  onApprove: (sig: ApproverSig) => void;
+  onApprove: (sig: ApproverSig, stageIdx: number, approval: StageApproval) => void;
+  /** The round's stages, as set up when the round was created. */
+  stages?: RoundStage[];
+  /** Approvals already given (kept by the page so they survive closing the dialog). */
+  initialApprovals?: Record<number, StageApproval>;
   onReject: (reason: string) => void;
   docName: string;
   onDistribute: (overwrittenCount: number) => void;
@@ -2697,11 +2703,12 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
   /** Called after the editor confirms that editing the round resets all approvals. */
   onEditRound?: () => void;
 }) {
-  const stages = MOCK_ROUND_STAGES;
   const approverStages = stages.filter(s => s.type === 'approver');
   const hmlStages = stages.filter(s => s.type === 'hml');
   const firstHmlIdx = stages.findIndex(s => s.type === 'hml');
-  const initialActive = Math.max(0, approverStages.findIndex(s => s.status === 'pending'));
+  // The active stage is the first approver stage nobody approved yet (or the last one, when all did)
+  const firstOpen = approverStages.findIndex((_, i) => !(i in initialApprovals));
+  const initialActive = firstOpen === -1 ? Math.max(0, approverStages.length - 1) : firstOpen;
 
   // Timeline shows approver dots + one "חמ״ל" dot
   const timelineItems = [
@@ -2711,7 +2718,7 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
 
   const [activeIdx, setActiveIdx] = useState(initialActive);       // the stage whose turn it is
   const [selectedIdx, setSelectedIdx] = useState(initialActive);   // the stage shown in the dialog
-  const [approvals, setApprovals] = useState<Record<number, StageApproval>>({});
+  const [approvals, setApprovals] = useState<Record<number, StageApproval>>(initialApprovals);
   const [note, setNote] = useState('');
   const [signatureData, setSignatureData] = useState<string | null>(null);
   const [showSigMenu, setShowSigMenu] = useState(false);
@@ -2746,12 +2753,13 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
   const handleApprove = () => {
     // Mock: the logged-in user is the first authorized approver of the active stage.
     // Approving always leaves a signature: the one picked, or the approver's main signature.
-    const name = activeStage.users[0];
+    const name = activeStage.users[0] ?? activeStage.rank;
     const sig = signatureData ?? USER_SIGNATURES[0];
     const now = new Date();
     const at = `${now.toLocaleDateString('he-IL')} ${now.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}`;
-    setApprovals(prev => ({ ...prev, [activeIdx]: { name, signatureData: sig, note: note.trim(), at } }));
-    onApprove({ rank: activeStage.rank, name, signatureData: sig });
+    const approval: StageApproval = { name, signatureData: sig, note: note.trim(), at };
+    setApprovals(prev => ({ ...prev, [activeIdx]: approval }));
+    onApprove({ rank: activeStage.rank, name, signatureData: sig }, activeIdx, approval);
     setSelectedIdx(activeIdx);
   };
 
@@ -3036,7 +3044,7 @@ const MOCK_HML_LIST = [
 ];
 const MOCK_APPROVER_USERS = ['כהן א.', 'לוי מ.', 'גולן ד.', 'פרץ י.', 'ישראלי ש.', 'רוזן ה.', 'מלמד ר.', 'דוד נ.'];
 
-function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: () => void }) {
+function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSubmit: (stages: RoundStage[]) => void }) {
   const [selectedRank, setSelectedRank] = useState('');
   const [rankOpen, setRankOpen] = useState(false);
   const [stageUsers, setStageUsers] = useState<Record<string, string[]>>({});
@@ -3055,6 +3063,15 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
   };
   const removeUser = (rank: string, i: number) => {
     setStageUsers(prev => ({ ...prev, [rank]: prev[rank].filter((_, j) => j !== i) }));
+  };
+  const missingUsers = activeRanks.filter(r => !(stageUsers[r]?.length));
+  const canSubmit = activeRanks.length > 0 && missingUsers.length === 0;
+  const submit = () => {
+    if (!canSubmit) return;
+    onSubmit([
+      ...activeRanks.map(r => ({ rank: r, users: stageUsers[r], type: 'approver' as const })),
+      ...MOCK_HML_LIST.filter(h => selectedHmls.includes(h.id)).map(h => ({ rank: h.name, users: h.users, type: 'hml' as const })),
+    ]);
   };
   const toggleHml = (id: string) => setSelectedHmls(prev => prev.includes(id) ? prev.filter(h => h !== id) : [...prev, id]);
   const toggleExpandHml = (id: string) => setExpandedHmls(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -3182,7 +3199,7 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
                           style={{ width: 16, height: 16 }}>
                           {selectedHmls.includes(hml.id) && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
                         </button>
-                        <span className="flex-1 text-sm text-gray-700">{hml.name}</span>
+                        <span onClick={() => toggleHml(hml.id)} className="flex-1 text-sm text-gray-700 cursor-pointer select-none">{hml.name}</span>
                         <button onClick={() => toggleExpandHml(hml.id)} className="text-gray-400 hover:text-gray-600 transition-colors">
                           <ChevronDown className="w-3.5 h-3.5" style={{ transform: expandedHmls.has(hml.id) ? 'rotate(180deg)' : undefined }} />
                         </button>
@@ -3214,11 +3231,16 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
             className="px-5 py-2 rounded-full text-sm font-medium text-gray-500 hover:text-gray-700 transition-colors">
             ביטול
           </button>
-          <button onClick={onSubmit}
-            className="px-6 py-2 rounded-full text-sm font-semibold text-white transition-all hover:opacity-90"
-            style={{ background: '#1B3A6B' }}>
-            שליחה לאישור
-          </button>
+          <div className="flex items-center gap-3">
+            <button onClick={submit} disabled={!canSubmit}
+              className="px-6 py-2 rounded-full text-sm font-semibold text-white transition-all hover:opacity-90 disabled:opacity-40 disabled:cursor-not-allowed"
+              style={{ background: '#1B3A6B' }}>
+              שליחה לאישור
+            </button>
+            {activeRanks.length > 0 && missingUsers.length > 0 && (
+              <span className="text-xs text-gray-400">יש לבחור מאשר לכל שלב ({missingUsers.join(', ')})</span>
+            )}
+          </div>
         </div>
       </div>
     </div>
@@ -3649,6 +3671,9 @@ export function Edit({ navigate, doc }: EditProps) {
   const [showApprovalRound, setShowApprovalRound] = useState(false);
   const [showViduyKabalah, setShowViduyKabalah] = useState(false);
   const [approverSigs, setApproverSigs] = useState<ApproverSig[]>([]);
+  const [roundStages, setRoundStages] = useState<RoundStage[]>(MOCK_ROUND_STAGES);
+  const [roundApprovals, setRoundApprovals] = useState<Record<number, StageApproval>>({});
+  const [rejectInfo, setRejectInfo] = useState<{ reason: string; by: string } | null>(null);
   const [sigSectionRequired, setSigSectionRequired] = useState(false);
   const sigSectionRef = useRef<HTMLDivElement>(null);
   const [showDistributeModal, setShowDistributeModal] = useState(false);
@@ -3916,6 +3941,23 @@ export function Edit({ navigate, doc }: EditProps) {
               className="text-xs font-semibold underline underline-offset-2 transition-colors hover:opacity-70 whitespace-nowrap"
               style={{ color: '#92400E' }}>
               לצפייה במערכות
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Rejected in approval round */}
+      {rejectInfo && docStatus === 'בהכנה' && (
+        <div className="w-full flex-shrink-0 flex justify-center" style={{ paddingRight: 256, paddingTop: 6, paddingBottom: 2 }}>
+          <div dir="rtl" className="flex items-start gap-2.5 rounded-xl px-4 py-2.5"
+            style={{ width: '230mm', background: '#fef2f2', border: '1px solid #fecaca' }}>
+            <XCircle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: '#dc2626' }} />
+            <div className="flex-1 text-xs leading-relaxed" style={{ color: '#7f1d1d' }}>
+              <span className="font-semibold">המסמך נדחה בסבב האישורים{rejectInfo.by ? ` ע״י ${rejectInfo.by}` : ''}:</span>{' '}
+              {rejectInfo.reason}
+            </div>
+            <button onClick={() => setRejectInfo(null)} className="p-0.5 rounded hover:bg-red-100 transition-colors" style={{ color: '#991b1b' }} aria-label="סגירה">
+              <X className="w-3.5 h-3.5" />
             </button>
           </div>
         </div>
@@ -5161,14 +5203,33 @@ export function Edit({ navigate, doc }: EditProps) {
       {showApprovalDetails && (
         <ApprovalDetailsModal
           onClose={() => setShowApprovalDetails(false)}
-          onSubmit={() => { setShowApprovalDetails(false); setDocStatus('בסבב אישורים'); }}
+          onSubmit={(stages) => {
+            setShowApprovalDetails(false);
+            setRoundStages(stages);
+            setRoundApprovals({});
+            setApproverSigs([]);
+            setRejectInfo(null);
+            setDocStatus('בסבב אישורים');
+          }}
         />
       )}
       {showApprovalRound && (
         <ApprovalRoundModal
           onClose={() => setShowApprovalRound(false)}
-          onApprove={(sig) => { setApproverSigs(prev => [...prev, sig]); }}
-          onReject={() => { setShowApprovalRound(false); setDocStatus('בהכנה'); }}
+          stages={roundStages}
+          initialApprovals={roundApprovals}
+          onApprove={(sig, idx, approval) => {
+            setApproverSigs(prev => [...prev, sig]);
+            setRoundApprovals(prev => ({ ...prev, [idx]: approval }));
+          }}
+          onReject={(reason) => {
+            const stage = roundStages.find((s, i) => s.type === 'approver' && !(i in roundApprovals));
+            setShowApprovalRound(false);
+            setRoundApprovals({});
+            setApproverSigs([]);
+            setRejectInfo({ reason, by: stage ? `${stage.rank} ${stage.users[0] ?? ''}`.trim() : '' });
+            setDocStatus('בהכנה');
+          }}
           onDistribute={(n) => { setShowApprovalRound(false); setOverwrittenCount(n); setDocStatus('מבצעית'); setShowShareModal(true); }}
           docName={docTitle} orderNum={distOrderNum} updateNum={distUpdateNum}
           canEditRound
@@ -5176,6 +5237,7 @@ export function Edit({ navigate, doc }: EditProps) {
             // Editing the round resets every approval: drop collected signatures and reopen the round setup
             setShowApprovalRound(false);
             setApproverSigs([]);
+            setRoundApprovals({});
             setShowApprovalFlow(true);
           }}
         />
