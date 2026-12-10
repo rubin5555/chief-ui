@@ -3,10 +3,11 @@ import { MainContent } from '../components/MainContent';
 import { TopNavbar } from '../components/TopNavbar';
 import { RightSidebar } from '../components/RightSidebar';
 import { NewDocModal } from './Catalog';
-import { HomeTables, HomePages, HomeFeed, HomeBanner, HomeFeatured, HomeCentered, HomeShelf, HomeCard, HomeSidePanel, HomeDocCards, HomeDocCardsNavy, HomeQuietColumn } from '../components/HomeVariants';
+import { HomeTables, HomePages, HomeFeed, HomeBanner, HomeFeatured, HomeCentered, HomeShelf, HomeCard, HomeSidePanel, HomeDocCards, HomeDocCardsNavy, HomeQuietColumn, HomeK1, HomeK2, HomeK3, HomeK4, HomeK5, HomeNewspaper, HomeBoard, HomeNavyStage } from '../components/HomeVariants';
 
-// Design options for the home screen, picked with ?v=a…l (no param = current design)
-const VARIANTS = { a: HomeTables, b: HomePages, c: HomeFeed, d: HomeBanner, e: HomeFeatured, f: HomeCentered, g: HomeShelf, h: HomeCard, i: HomeSidePanel, j: HomeDocCards, k: HomeDocCardsNavy, l: HomeQuietColumn } as const;
+// Design options for the home screen, picked with ?v=a…t (no param = current design)
+const VARIANTS = { a: HomeTables, b: HomePages, c: HomeFeed, d: HomeBanner, e: HomeFeatured, f: HomeCentered, g: HomeShelf, h: HomeCard, i: HomeSidePanel, j: HomeDocCards, k: HomeDocCardsNavy, l: HomeQuietColumn,
+  m: HomeK1, n: HomeK2, o: HomeK3, p: HomeK4, q: HomeK5, r: HomeNewspaper, s: HomeBoard, t: HomeNavyStage } as const;
 
 interface DesignPageProps {
   navigate: (path: string) => void;

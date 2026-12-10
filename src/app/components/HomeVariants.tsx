@@ -730,3 +730,308 @@ export function HomeQuietColumn({ onOpenDoc, onNewDoc }: HomeProps) {
     </main>
   );
 }
+
+/* ════════════════════ Round 5: variations on K + wildcards ════════════════════ */
+
+const Watermark = ({ size = 150, left = -40, bottom = -36, opacity = 0.1 }) => (
+  <img src={LOGO} alt="" aria-hidden
+    style={{ position: 'absolute', left, bottom, width: size, opacity, filter: 'brightness(0) invert(1)', pointerEvents: 'none' }} />
+);
+
+function NavyNewCard({ onNewDoc, onNewFolder, withGreeting = false, minHeight = 168 }: {
+  onNewDoc?: () => void; onNewFolder: () => void; withGreeting?: boolean; minHeight?: number;
+}) {
+  return (
+    <div className="relative overflow-hidden flex flex-col" style={{ background: NAVY, borderRadius: 10, minHeight, padding: withGreeting ? '22px 24px' : '16px 18px' }}>
+      <Watermark size={withGreeting ? 220 : 150} left={withGreeting ? -50 : -40} bottom={withGreeting ? -60 : -36} />
+      {withGreeting && (
+        <div className="relative" style={{ marginBottom: 18 }}>
+          <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.7)' }}>{todayLabel()}</p>
+          <h1 style={{ fontSize: 26, fontWeight: 600, color: 'white', marginTop: 2 }}>{greeting()}</h1>
+        </div>
+      )}
+      <button onClick={onNewDoc} className="relative text-right group" style={{ fontFamily: 'inherit' }}>
+        {!withGreeting && <FilePlus2 className="w-6 h-6" style={{ color: 'white' }} strokeWidth={1.6} />}
+        <span className="flex items-center gap-2 group-hover:underline" style={{ fontSize: 16, fontWeight: 600, color: 'white', marginTop: withGreeting ? 0 : 12 }}>
+          {withGreeting && <FilePlus2 className="w-5 h-5" strokeWidth={1.6} />}מסמך חדש
+        </span>
+        <span className="block" style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)', marginTop: 2 }}>פקודה, נוהל, הוראה או דוח</span>
+      </button>
+      <button onClick={onNewFolder} className="relative flex items-center gap-1.5 hover:underline"
+        style={{ marginTop: 'auto', paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.18)', fontSize: 13, color: 'white', fontFamily: 'inherit' }}>
+        <FolderPlus className="w-4 h-4" />או תיקייה חדשה
+      </button>
+    </div>
+  );
+}
+
+function DistCard({ d, onOpen }: { d: typeof DISTRIBUTED_DOCS[0]; onOpen?: HomeProps['onOpenDoc'] }) {
+  return (
+    <button onClick={() => onOpen?.(d)} className="flex flex-col text-right hover:bg-white transition-colors"
+      style={{ border: `1px solid ${LINE}`, borderRadius: 10, padding: '14px 16px', fontFamily: 'inherit', background: 'rgba(255,255,255,0.55)' }}>
+      <span className="flex items-center gap-1.5" style={{ fontSize: 12, color: INK_3 }}><Send className="w-3.5 h-3.5" />הופץ {d.when.replace('הופץ ', '')}</span>
+      <span className="truncate w-full" style={{ fontSize: 14, fontWeight: 600, color: INK, marginTop: 8 }}>{d.name}</span>
+      <span className="truncate w-full" style={{ fontSize: 12, color: INK_3, marginTop: 2 }}>{d.from} ← {d.to}</span>
+    </button>
+  );
+}
+
+const Shell = ({ children, max = 900, center = true }: { children: React.ReactNode; max?: number; center?: boolean }) => (
+  <main className={`flex-1 overflow-y-auto flex flex-col ${center ? 'justify-center' : ''}`} style={{ padding: '8px 40px 56px' }} dir="rtl">
+    <div style={{ width: '100%', maxWidth: max, margin: '0 auto' }}>{children}</div>
+  </main>
+);
+
+/* M — K, with "distributed" as a second, lighter row of cards */
+export function HomeK1({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  return (
+    <Shell>
+      <div style={{ marginBottom: 22 }}><Greeting /></div>
+      <div className="grid grid-cols-4 gap-4">
+        <NavyNewCard onNewDoc={onNewDoc} onNewFolder={openFolder} />
+        {RECENT3.map(d => <DocCard key={d.name} d={d} onOpen={onOpenDoc} />)}
+      </div>
+      <p style={{ fontSize: 13, fontWeight: 600, color: INK_3, margin: '32px 0 10px' }}>הופצו לאחרונה</p>
+      <div className="grid grid-cols-3 gap-4">{DIST3.map(d => <DistCard key={d.name} d={d} onOpen={onOpenDoc} />)}</div>
+      {folderModal}
+    </Shell>
+  );
+}
+
+/* N — K, the greeting moves into a wider navy card */
+export function HomeK2({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  return (
+    <Shell max={960}>
+      <div className="grid gap-4" style={{ gridTemplateColumns: '1.5fr 1fr 1fr 1fr' }}>
+        <NavyNewCard onNewDoc={onNewDoc} onNewFolder={openFolder} withGreeting minHeight={220} />
+        {RECENT3.map(d => <DocCard key={d.name} d={d} onOpen={onOpenDoc} />)}
+      </div>
+      <DistLines onOpenDoc={onOpenDoc} />
+      {folderModal}
+    </Shell>
+  );
+}
+
+/* O — K, cards get a colored edge by document type instead of a tag */
+const TYPE_COLOR: Record<string, string> = { 'פקודה': NAVY, 'הוראה': '#2f7d6d', 'נוהל': '#9a6b16', 'דוח': '#7a4fa0', 'מסמך': '#8b95a3' };
+export function HomeK3({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  return (
+    <Shell>
+      <div style={{ marginBottom: 22 }}><Greeting /></div>
+      <div className="grid grid-cols-4 gap-4">
+        <NavyNewCard onNewDoc={onNewDoc} onNewFolder={openFolder} />
+        {RECENT3.map(d => (
+          <button key={d.name} onClick={() => onOpenDoc?.(d)} className="relative flex flex-col text-right bg-white hover:-translate-y-0.5 transition-transform overflow-hidden"
+            style={{ border: `1px solid ${LINE}`, borderRadius: 10, padding: '16px 20px 16px 18px', minHeight: 168, fontFamily: 'inherit' }}>
+            <span style={{ position: 'absolute', right: 0, top: 0, bottom: 0, width: 4, background: TYPE_COLOR[d.type] ?? NAVY }} />
+            <span style={{ fontSize: 12, fontWeight: 600, color: TYPE_COLOR[d.type] ?? NAVY }}>{d.type}</span>
+            <span style={{ fontSize: 16, fontWeight: 600, color: INK, marginTop: 6, lineHeight: 1.35 }}>{d.name}</span>
+            <span style={{ fontSize: 13, color: INK_3, marginTop: 4 }}>{d.organization}</span>
+            <span style={{ marginTop: 'auto', fontSize: 12, color: INK_3 }}>נערך {d.when}</span>
+          </button>
+        ))}
+      </div>
+      <div style={{ marginTop: 36 }}>
+        <p style={{ fontSize: 13, fontWeight: 600, color: INK_3, marginBottom: 2 }}>הופצו לאחרונה</p>
+        {DIST3.map(d => (
+          <div key={d.name} onClick={() => onOpenDoc?.(d)} className="flex items-center gap-3 cursor-pointer group" style={{ padding: '11px 0', borderBottom: `1px solid ${LINE}` }}>
+            <span style={{ width: 8, height: 8, borderRadius: 2, background: TYPE_COLOR[d.type] ?? NAVY, flexShrink: 0 }} />
+            <span className="flex-1 truncate group-hover:underline" style={{ fontSize: 14, color: INK, fontWeight: 500 }}>{d.name}</span>
+            <span style={{ fontSize: 12, color: INK_3, direction: 'ltr', fontVariantNumeric: 'tabular-nums' }}>{d.ref}</span>
+            <span style={{ fontSize: 12, color: INK_3, width: 80, textAlign: 'left' }}>{d.when.replace('הופץ ', '')}</span>
+          </div>
+        ))}
+      </div>
+      {folderModal}
+    </Shell>
+  );
+}
+
+/* P — K, two columns: cards stacked 2×2 on one side, distributed on the other */
+export function HomeK4({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  return (
+    <Shell max={1000}>
+      <div style={{ marginBottom: 22 }}><Greeting /></div>
+      <div className="flex gap-8">
+        <div className="grid grid-cols-2 gap-4" style={{ width: 460, flexShrink: 0 }}>
+          <NavyNewCard onNewDoc={onNewDoc} onNewFolder={openFolder} minHeight={150} />
+          {RECENT3.map(d => <DocCard key={d.name} d={d} onOpen={onOpenDoc} />)}
+        </div>
+        <div className="flex-1 min-w-0">
+          <p style={{ fontSize: 13, fontWeight: 600, color: INK_3, marginBottom: 2 }}>הופצו לאחרונה</p>
+          {DISTRIBUTED_DOCS.slice(0, 4).map(d => (
+            <div key={d.name} onClick={() => onOpenDoc?.(d)} className="cursor-pointer group" style={{ padding: '13px 0', borderBottom: `1px solid ${LINE}` }}>
+              <div className="flex justify-between gap-3">
+                <span className="truncate group-hover:underline" style={{ fontSize: 14, fontWeight: 500, color: INK }}>{d.name}</span>
+                <span style={{ fontSize: 12, color: INK_3, flexShrink: 0 }}>{d.when.replace('הופץ ', '')}</span>
+              </div>
+              <p className="truncate" style={{ fontSize: 12, color: INK_3, marginTop: 2 }}>{d.from} ← {d.to}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+      {folderModal}
+    </Shell>
+  );
+}
+
+/* Q — K, tighter: greeting and folder action on one line, smaller horizontal cards */
+export function HomeK5({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  return (
+    <Shell max={860}>
+      <div style={{ marginBottom: 22 }}><Greeting /></div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="relative overflow-hidden flex items-center gap-4" style={{ background: NAVY, borderRadius: 10, padding: '18px 20px' }}>
+          <Watermark size={130} left={-30} bottom={-50} />
+          <span className="relative flex items-center justify-center" style={{ width: 44, height: 44, borderRadius: 8, background: 'rgba(255,255,255,0.12)' }}><FilePlus2 className="w-5 h-5 text-white" /></span>
+          <button onClick={onNewDoc} className="relative flex-1 text-right group" style={{ fontFamily: 'inherit' }}>
+            <span className="block group-hover:underline" style={{ fontSize: 16, fontWeight: 600, color: 'white' }}>מסמך חדש</span>
+            <span className="block" style={{ fontSize: 12, color: 'rgba(255,255,255,0.7)' }}>פקודה, נוהל, הוראה או דוח</span>
+          </button>
+          <button onClick={openFolder} className="relative flex items-center gap-1.5 hover:underline" style={{ fontSize: 13, color: 'white', fontFamily: 'inherit' }}>
+            <FolderPlus className="w-4 h-4" />תיקייה
+          </button>
+        </div>
+        {RECENT3.map(d => (
+          <button key={d.name} onClick={() => onOpenDoc?.(d)} className="flex items-center gap-4 text-right bg-white hover:border-[#9fb0c9] transition-colors"
+            style={{ border: `1px solid ${LINE}`, borderRadius: 10, padding: '18px 20px', fontFamily: 'inherit' }}>
+            <span className="flex items-center justify-center flex-shrink-0" style={{ width: 44, height: 44, borderRadius: 8, background: '#e8eef7', color: NAVY, fontSize: 11, fontWeight: 700 }}>{d.type}</span>
+            <span className="flex-1 min-w-0">
+              <span className="block truncate" style={{ fontSize: 15, fontWeight: 600, color: INK }}>{d.name}</span>
+              <span className="block truncate" style={{ fontSize: 12, color: INK_3 }}>{d.organization} · נערך {d.when}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <DistLines onOpenDoc={onOpenDoc} />
+      {folderModal}
+    </Shell>
+  );
+}
+
+/* ═══ Wildcards ═══ */
+
+/* R — newspaper front page ("עמוד שער" literally): distributed docs are the headlines */
+const SERIF = "'Frank Ruhl Libre', 'David Libre', 'David', 'Times New Roman', serif";
+export function HomeNewspaper({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  const [lead, ...others] = DISTRIBUTED_DOCS;
+  return (
+    <Shell max={980}>
+      <div className="flex items-end justify-between" style={{ borderBottom: `3px double ${INK}`, paddingBottom: 10 }}>
+        <h1 style={{ fontFamily: SERIF, fontSize: 40, fontWeight: 700, color: INK, lineHeight: 1 }}>הגיליון של היום</h1>
+        <p style={{ fontSize: 13, color: INK_2 }}>{todayLabel()}</p>
+      </div>
+      <div className="flex gap-8" style={{ marginTop: 22 }}>
+        <div className="flex-1 min-w-0">
+          <p style={{ fontSize: 12, fontWeight: 700, color: '#a3241b', letterSpacing: '0.04em' }}>הופץ {lead.when.replace('הופץ ', '')}</p>
+          <h2 onClick={() => onOpenDoc?.(lead)} className="cursor-pointer hover:underline" style={{ fontFamily: SERIF, fontSize: 32, fontWeight: 700, color: INK, lineHeight: 1.15, marginTop: 4 }}>{lead.name}</h2>
+          <p style={{ fontFamily: SERIF, fontSize: 17, color: INK_2, marginTop: 10, lineHeight: 1.55 }}>{lead.sections[0].items[0].body}</p>
+          <p style={{ fontSize: 12, color: INK_3, marginTop: 8 }}>{lead.from} ← {lead.to} · <span style={{ direction: 'ltr', display: 'inline-block' }}>{lead.ref}</span></p>
+          <div className="grid grid-cols-2 gap-6" style={{ marginTop: 22, paddingTop: 18, borderTop: `1px solid ${INK}` }}>
+            {others.slice(0, 2).map(d => (
+              <div key={d.name}>
+                <h3 onClick={() => onOpenDoc?.(d)} className="cursor-pointer hover:underline" style={{ fontFamily: SERIF, fontSize: 20, fontWeight: 700, color: INK, lineHeight: 1.25 }}>{d.name}</h3>
+                <p style={{ fontFamily: SERIF, fontSize: 15, color: INK_2, marginTop: 6, lineHeight: 1.5 }}>{d.sections[0].items[0].body}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+        <aside style={{ width: 250, flexShrink: 0, borderRight: `1px solid ${INK}`, paddingRight: 22 }}>
+          <p style={{ fontSize: 12, fontWeight: 700, color: INK, marginBottom: 8 }}>על השולחן שלך</p>
+          {RECENT3.map(d => (
+            <div key={d.name} onClick={() => onOpenDoc?.(d)} className="cursor-pointer group" style={{ padding: '10px 0', borderBottom: `1px solid ${LINE}` }}>
+              <p className="group-hover:underline" style={{ fontFamily: SERIF, fontSize: 16, fontWeight: 700, color: INK }}>{d.name}</p>
+              <p style={{ fontSize: 12, color: INK_3 }}>{d.type} · {d.when}</p>
+            </div>
+          ))}
+          <div className="flex flex-col gap-2" style={{ marginTop: 18 }}>
+            <PrimaryButton onClick={onNewDoc}><FilePlus2 className="w-4 h-4" />מסמך חדש</PrimaryButton>
+            <SecondaryButton onClick={openFolder}><FolderPlus className="w-4 h-4" />תיקייה חדשה</SecondaryButton>
+          </div>
+        </aside>
+      </div>
+      {folderModal}
+    </Shell>
+  );
+}
+
+/* S — status board: where each document stands (draft → approval → distributed) */
+const IN_APPROVAL = [
+  { name: 'נוהל חירום ובטיחות - עדכון', organization: 'הסביבה שלי', type: 'נוהל', when: 'ממתין 2 ימים', who: 'אצל קצין הבטיחות' },
+  { name: 'פקודת אימונים רבעון 1', organization: 'ארגון א׳', type: 'פקודה', when: 'ממתין 5 שעות', who: 'אצל מפקד הבסיס' },
+];
+export function HomeBoard({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  const Col = ({ title, count, accent, children }: { title: string; count: number; accent: string; children: React.ReactNode }) => (
+    <div className="flex flex-col" style={{ background: '#eef0f3', borderRadius: 10, padding: 10 }}>
+      <div className="flex items-center gap-2" style={{ padding: '4px 6px 10px' }}>
+        <span style={{ width: 8, height: 8, borderRadius: 4, background: accent }} />
+        <span style={{ fontSize: 13, fontWeight: 600, color: INK }}>{title}</span>
+        <span style={{ fontSize: 12, color: INK_3 }}>{count}</span>
+      </div>
+      <div className="flex flex-col gap-2">{children}</div>
+    </div>
+  );
+  const Item = ({ name, sub, when, onClick }: { name: string; sub: string; when: string; onClick: () => void }) => (
+    <button onClick={onClick} className="text-right bg-white hover:shadow-sm transition-shadow" style={{ borderRadius: 8, padding: '11px 12px', border: `1px solid ${LINE}`, fontFamily: 'inherit' }}>
+      <span className="block truncate" style={{ fontSize: 14, fontWeight: 500, color: INK }}>{name}</span>
+      <span className="flex justify-between" style={{ fontSize: 12, color: INK_3, marginTop: 3 }}><span className="truncate">{sub}</span><span>{when}</span></span>
+    </button>
+  );
+  return (
+    <Shell max={1000}>
+      <div className="flex items-end justify-between" style={{ marginBottom: 20 }}>
+        <Greeting />
+        <div className="flex gap-2">
+          <PrimaryButton onClick={onNewDoc}><FilePlus2 className="w-4 h-4" />מסמך חדש</PrimaryButton>
+          <SecondaryButton onClick={openFolder}><FolderPlus className="w-4 h-4" />תיקייה חדשה</SecondaryButton>
+        </div>
+      </div>
+      <div className="grid grid-cols-3 gap-4 items-start">
+        <Col title="בעבודה" count={RECENT3.length} accent="#d19a2a">
+          {RECENT3.map(d => <Item key={d.name} name={d.name} sub={d.type} when={d.when} onClick={() => onOpenDoc?.(d)} />)}
+        </Col>
+        <Col title="ממתינים לאישור" count={IN_APPROVAL.length} accent="#5b7fbf">
+          {IN_APPROVAL.map(d => <Item key={d.name} name={d.name} sub={d.who} when={d.when} onClick={() => onOpenDoc?.(d)} />)}
+        </Col>
+        <Col title="הופצו" count={DIST3.length} accent="#2f7d6d">
+          {DIST3.map(d => <Item key={d.name} name={d.name} sub={d.to} when={d.when.replace('הופץ ', '')} onClick={() => onOpenDoc?.(d)} />)}
+        </Col>
+      </div>
+      {folderModal}
+    </Shell>
+  );
+}
+
+/* T — full navy stage: the whole work area in brand color, white cards on top */
+export function HomeNavyStage({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  return (
+    <main className="flex-1 overflow-y-auto relative flex flex-col justify-center" style={{ background: NAVY, borderRadius: '16px 0 0 0', padding: '8px 48px 48px' }} dir="rtl">
+      <Watermark size={520} left={-120} bottom={-160} opacity={0.06} />
+      <div className="relative" style={{ width: '100%', maxWidth: 900, margin: '0 auto' }}>
+        <div className="flex items-end justify-between" style={{ marginBottom: 26 }}>
+          <div>
+            <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.65)' }}>{todayLabel()}</p>
+            <h1 style={{ fontSize: 34, fontWeight: 600, color: 'white', marginTop: 2 }}>{greeting()}</h1>
+          </div>
+          <div className="flex gap-2">
+            <button onClick={onNewDoc} className="flex items-center gap-2 hover:bg-[#f1f4f9]" style={{ background: 'white', color: NAVY, borderRadius: 6, padding: '9px 16px', fontSize: 14, fontWeight: 600, fontFamily: 'inherit' }}><FilePlus2 className="w-4 h-4" />מסמך חדש</button>
+            <button onClick={openFolder} className="flex items-center gap-2 hover:bg-white/10" style={{ color: 'white', border: '1px solid rgba(255,255,255,0.4)', borderRadius: 6, padding: '8px 16px', fontSize: 14, fontFamily: 'inherit' }}><FolderPlus className="w-4 h-4" />תיקייה חדשה</button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-5">
+          <ShortList title="עבדתי עליהם לאחרונה" items={recentItems} onOpen={onOpenDoc} />
+          <ShortList title="הופצו לאחרונה" items={distItems} onOpen={onOpenDoc} />
+        </div>
+      </div>
+      {folderModal}
+    </main>
+  );
+}
