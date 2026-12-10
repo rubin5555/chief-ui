@@ -3,10 +3,10 @@ import { MainContent } from '../components/MainContent';
 import { TopNavbar } from '../components/TopNavbar';
 import { RightSidebar } from '../components/RightSidebar';
 import { NewDocModal } from './Catalog';
-import { HomeTables, HomePages, HomeFeed } from '../components/HomeVariants';
+import { HomeTables, HomePages, HomeFeed, HomeBanner, HomeFeatured, HomeCentered } from '../components/HomeVariants';
 
-// Design options for the home screen, picked with ?v=a|b|c (no param = current design)
-const VARIANTS = { a: HomeTables, b: HomePages, c: HomeFeed } as const;
+// Design options for the home screen, picked with ?v=a…f (no param = current design)
+const VARIANTS = { a: HomeTables, b: HomePages, c: HomeFeed, d: HomeBanner, e: HomeFeatured, f: HomeCentered } as const;
 
 interface DesignPageProps {
   navigate: (path: string) => void;
