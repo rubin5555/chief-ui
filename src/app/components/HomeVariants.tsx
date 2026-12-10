@@ -1035,3 +1035,92 @@ export function HomeNavyStage({ onOpenDoc, onNewDoc }: HomeProps) {
     </main>
   );
 }
+
+/* ════════════════════ Round 6: K-cards (M) × status board (S) ════════════════════ */
+const STATUS = {
+  work: { label: 'בעבודה', color: '#d19a2a' },
+  approval: { label: 'ממתינים לאישור', color: '#5b7fbf' },
+  dist: { label: 'הופצו', color: '#2f7d6d' },
+};
+function StatusLabel({ s, count, style }: { s: keyof typeof STATUS; count: number; style?: React.CSSProperties }) {
+  return (
+    <div className="flex items-center gap-2" style={style}>
+      <span style={{ width: 8, height: 8, borderRadius: 4, background: STATUS[s].color }} />
+      <span style={{ fontSize: 13, fontWeight: 600, color: INK }}>{STATUS[s].label}</span>
+      <span style={{ fontSize: 12, color: INK_3 }}>{count}</span>
+    </div>
+  );
+}
+function ApprovalCard({ d, onOpen }: { d: typeof IN_APPROVAL[0]; onOpen?: HomeProps['onOpenDoc'] }) {
+  return (
+    <button onClick={() => onOpen?.(d)} className="flex flex-col text-right bg-white hover:border-[#9fb0c9] transition-colors"
+      style={{ border: `1px solid ${LINE}`, borderRadius: 10, padding: '14px 16px', fontFamily: 'inherit' }}>
+      <span style={{ fontSize: 12, color: INK_3 }}>{d.when}</span>
+      <span className="truncate w-full" style={{ fontSize: 14, fontWeight: 600, color: INK, marginTop: 8 }}>{d.name}</span>
+      <span className="truncate w-full" style={{ fontSize: 12, color: INK_3, marginTop: 2 }}>{d.who}</span>
+    </button>
+  );
+}
+
+/* U — rows: each status is a row of cards; the navy card opens the "in work" row */
+export function HomeStatusRows({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  return (
+    <Shell>
+      <div style={{ marginBottom: 20 }}><Greeting /></div>
+      <StatusLabel s="work" count={RECENT3.length} style={{ marginBottom: 10 }} />
+      <div className="grid grid-cols-4 gap-4">
+        <NavyNewCard onNewDoc={onNewDoc} onNewFolder={openFolder} minHeight={150} />
+        {RECENT3.map(d => <DocCard key={d.name} d={d} onOpen={onOpenDoc} />)}
+      </div>
+      <div className="grid grid-cols-2 gap-6" style={{ marginTop: 28 }}>
+        <div>
+          <StatusLabel s="approval" count={IN_APPROVAL.length} style={{ marginBottom: 10 }} />
+          <div className="flex flex-col gap-3">{IN_APPROVAL.map(d => <ApprovalCard key={d.name} d={d} onOpen={onOpenDoc} />)}</div>
+        </div>
+        <div>
+          <StatusLabel s="dist" count={2} style={{ marginBottom: 10 }} />
+          <div className="flex flex-col gap-3">{DIST3.slice(0, 2).map(d => <DistCard key={d.name} d={d} onOpen={onOpenDoc} />)}</div>
+        </div>
+      </div>
+      {folderModal}
+    </Shell>
+  );
+}
+
+/* V — columns: the board from S, built from M's cards; navy card heads "in work" */
+export function HomeStatusColumns({ onOpenDoc, onNewDoc }: HomeProps) {
+  const { openFolder, folderModal } = useFolderModal();
+  const Small = ({ d }: { d: typeof RECENT_DOCS[0] }) => (
+    <button onClick={() => onOpenDoc?.(d)} className="flex flex-col text-right bg-white hover:border-[#9fb0c9] transition-colors"
+      style={{ border: `1px solid ${LINE}`, borderRadius: 10, padding: '14px 16px', fontFamily: 'inherit' }}>
+      <span className="flex justify-between w-full" style={{ fontSize: 12, color: INK_3 }}>
+        <span style={{ fontSize: 11, fontWeight: 600, color: NAVY, background: '#e8eef7', borderRadius: 4, padding: '1px 7px' }}>{d.type}</span>
+        <span>{d.when}</span>
+      </span>
+      <span className="truncate w-full" style={{ fontSize: 14, fontWeight: 600, color: INK, marginTop: 8 }}>{d.name}</span>
+      <span className="truncate w-full" style={{ fontSize: 12, color: INK_3, marginTop: 2 }}>{d.organization}</span>
+    </button>
+  );
+  return (
+    <Shell max={1000}>
+      <div style={{ marginBottom: 20 }}><Greeting /></div>
+      <div className="grid grid-cols-3 gap-5 items-start">
+        <div className="flex flex-col gap-3">
+          <StatusLabel s="work" count={RECENT3.length} />
+          <NavyNewCard onNewDoc={onNewDoc} onNewFolder={openFolder} minHeight={156} />
+          {RECENT3.map(d => <Small key={d.name} d={d} />)}
+        </div>
+        <div className="flex flex-col gap-3">
+          <StatusLabel s="approval" count={IN_APPROVAL.length} />
+          {IN_APPROVAL.map(d => <ApprovalCard key={d.name} d={d} onOpen={onOpenDoc} />)}
+        </div>
+        <div className="flex flex-col gap-3">
+          <StatusLabel s="dist" count={DIST3.length} />
+          {DIST3.map(d => <DistCard key={d.name} d={d} onOpen={onOpenDoc} />)}
+        </div>
+      </div>
+      {folderModal}
+    </Shell>
+  );
+}
