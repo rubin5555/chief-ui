@@ -18,13 +18,13 @@ const ALL_DOCS = [
   { name: 'פרוטוקול ועדת היגוי',    organization: 'ארגון ב׳',  dept: 'מחלקת טכנולוגיה' },
 ];
 
-const RECENT_DOCS = [
+export const RECENT_DOCS = [
   { name: 'מסמך נהלי עבודה',        organization: 'ארגון א׳',   type: 'פקודה',  when: 'אתמול, 14:32' },
   { name: 'פקודת בטיחות מרחב א׳',   organization: 'הסביבה שלי', type: 'הוראה',  when: 'לפני 3 ימים' },
   { name: 'חוזה העסקה',             organization: 'ארגון א׳',   type: 'מסמך',   when: 'לפני שבוע' },
 ];
 
-const DISTRIBUTED_DOCS = [
+export const DISTRIBUTED_DOCS = [
   {
     name: 'פקודת מבצע קיץ 2026', organization: 'הסביבה שלי', type: 'פקודה', when: 'הופץ אתמול',
     from: 'לוח הפצה', to: 'לוח תפוצה', ref: '221047(06)2026',
@@ -124,7 +124,7 @@ function getWeekDays(baseDate: Date) {
 
 const DEPARTMENTS = ['מחלקת משאבי אנוש', 'מחלקת כספים', 'מחלקת טכנולוגיה', 'מחלקת תפעול', 'הסביבה שלי'];
 
-function FolderSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+export function FolderSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
   const trigRef = useRef<HTMLButtonElement>(null);

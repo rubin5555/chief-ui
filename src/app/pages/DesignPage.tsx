@@ -3,6 +3,10 @@ import { MainContent } from '../components/MainContent';
 import { TopNavbar } from '../components/TopNavbar';
 import { RightSidebar } from '../components/RightSidebar';
 import { NewDocModal } from './Catalog';
+import { HomeTables, HomePages, HomeFeed } from '../components/HomeVariants';
+
+// Design options for the home screen, picked with ?v=a|b|c (no param = current design)
+const VARIANTS = { a: HomeTables, b: HomePages, c: HomeFeed } as const;
 
 interface DesignPageProps {
   navigate: (path: string) => void;
@@ -13,19 +17,23 @@ interface DesignPageProps {
 
 export function DesignPage({ navigate, onSelectDept, onOpenCommandPage, onOpenDoc }: DesignPageProps) {
   const [showNewDoc, setShowNewDoc] = useState(false);
+  const v = new URLSearchParams(window.location.search).get('v') as keyof typeof VARIANTS | null;
+  const Variant = v ? VARIANTS[v] : undefined;
   return (
     <div style={{
       width: '100%',
       height: '100vh',
       display: 'flex',
       flexDirection: 'column',
-      background: 'linear-gradient(135deg, #F6F9FC 0%, #F8FAFB 20%, #FAF8FA 35%, #FBF7F9 50%, #FAF5F1 65%, #F9F3ED 85%, #F9F3ED 100%)',
+      background: Variant ? '#f6f7f9' : 'linear-gradient(135deg, #F6F9FC 0%, #F8FAFB 20%, #FAF8FA 35%, #FBF7F9 50%, #FAF5F1 65%, #F9F3ED 85%, #F9F3ED 100%)',
       backgroundAttachment: 'fixed'
     }} dir="rtl">
       <TopNavbar showBackArrow={false} isPersonalAreaActive={false} navigate={navigate} />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         <RightSidebar onSelectDepartment={onSelectDept} onOpenCommandPage={onOpenCommandPage} />
-        <MainContent onOpenDoc={onOpenDoc} onNewDoc={() => setShowNewDoc(true)} />
+        {Variant
+          ? <Variant onOpenDoc={onOpenDoc} onNewDoc={() => setShowNewDoc(true)} />
+          : <MainContent onOpenDoc={onOpenDoc} onNewDoc={() => setShowNewDoc(true)} />}
       </div>
       {showNewDoc && <NewDocModal onClose={() => setShowNewDoc(false)} />}
     </div>
