@@ -3,6 +3,7 @@ import { DesignPage } from './app/pages/DesignPage';
 import { PersonalPage } from './app/pages/PersonalPage';
 import { Catalog } from './app/pages/Catalog';
 import { Edit } from './app/pages/Edit';
+import { WhatsNewHost } from './app/whatsNew/WhatsNewHost';
 
 export interface EditDocInfo {
   id: string; name: string; status: string; orderNum: string;
@@ -57,6 +58,15 @@ function App() {
     navigate('/edit');
   };
 
+  // "What's new" pops over whichever screen is open.
+  return (
+    <>
+      {renderScreen()}
+      <WhatsNewHost />
+    </>
+  );
+
+  function renderScreen() {
   if (currentPath === '/personal') {
     return <PersonalPage navigate={navigate} />;
   }
@@ -75,6 +85,7 @@ function App() {
     onOpenCommandPage={org => navigateToEdit({ id: org, name: org, status: 'מבצעית', orderNum: '001' })}
     onOpenDoc={doc => navigateToEdit({ id: doc.name, name: doc.name, status: 'מבצעית', orderNum: '001' })}
   />;
+  }
 }
 
 export default function AppWithBoundary() {
