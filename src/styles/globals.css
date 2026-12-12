@@ -162,7 +162,7 @@
   .search-stage .sv-rest { transition-duration: 1ms; }
 }
 
-/* "What's new" step text (rich text) */
+/* Announcement text (rich text) */
 .wn-rich ul { list-style: disc; padding-inline-start: 1.25rem; margin: 0.25rem 0; }
 .wn-rich ol { list-style: decimal; padding-inline-start: 1.25rem; margin: 0.25rem 0; }
 .wn-rich b, .wn-rich strong { font-weight: 700; }
@@ -170,15 +170,9 @@
 .wn-rich u { text-decoration: underline; }
 .wn-rich p + p, .wn-rich div + div { margin-top: 0.5rem; }
 
-/* "What's new" motion */
+/* Announcement dialog entrance */
 @keyframes wn-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
-@keyframes wn-twinkle { 0%, 100% { opacity: 0.35; transform: scale(0.8) rotate(0deg); } 50% { opacity: 1; transform: scale(1.15) rotate(20deg); } }
-@keyframes wn-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
-@keyframes wn-orbit { to { transform: rotate(360deg); } }
 .wn-pop { animation: wn-pop 260ms cubic-bezier(0.2, 0.8, 0.2, 1) both; }
-.wn-twinkle { animation: wn-twinkle 2.6s ease-in-out infinite; }
-.wn-float { animation: wn-float 4s ease-in-out infinite; }
-.wn-orbit { animation: wn-orbit 22s linear infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .wn-pop, .wn-twinkle, .wn-float, .wn-orbit { animation: none; }
+  .wn-pop { animation: none; }
 }

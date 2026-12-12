@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { WhatsNewDialog } from './WhatsNewDialog';
-import { isDue, kindOf, KIND_ORDER, loadContent, markSeen, onContentChange, type WhatsNewContent } from './store';
+import { isDue, KIND_ORDER, loadContent, markSeen, onContentChange, type Announcement } from './store';
 
 /**
  * Mounted once at the app root, so announcements pop on whatever screen the user is on.
@@ -8,14 +8,14 @@ import { isDue, kindOf, KIND_ORDER, loadContent, markSeen, onContentChange, type
  * start–end window. When both are due, the system message comes first and the other follows it.
  */
 export function WhatsNewHost() {
-  const [content, setContent] = useState<WhatsNewContent | null>(null);
+  const [current, setCurrent] = useState<Announcement | null>(null);
 
   const check = useCallback(() => {
-    const next = KIND_ORDER.map(loadContent).find(c => isDue(c)) ?? null;
-    // Don't swap a dialog the user is reading for another one.
-    setContent(cur => {
+    const next = KIND_ORDER.map(loadContent).find(a => isDue(a)) ?? null;
+    setCurrent(cur => {
+      // Don't swap a dialog the user is reading for another one.
       if (cur) {
-        const live = loadContent(kindOf(cur));
+        const live = loadContent(cur.kind);
         if (live.revision === cur.revision && isDue(live)) return cur;
       }
       return next;
@@ -32,13 +32,12 @@ export function WhatsNewHost() {
   }, [check]);
 
   const close = useCallback(() => {
-    if (content) markSeen(content);
-    setContent(null);
+    if (current) markSeen(current);
+    setCurrent(null);
     // The next announcement, if any, after a short pause.
     window.setTimeout(check, 400);
-  }, [content, check]);
+  }, [current, check]);
 
-  if (!content) return null;
-  // key: a new dialog (fresh step state) for each announcement.
-  return <WhatsNewDialog key={`${content.kind}-${content.revision}`} content={content} onClose={close} />;
+  if (!current) return null;
+  return <WhatsNewDialog key={`${current.kind}-${current.revision}`} kind={current.kind} body={current.body} onClose={close} />;
 }

@@ -49,19 +49,20 @@ const TOOLS: Array<{ cmd: Fmt; title: string; Icon: typeof Bold }> = [
   { cmd: 'insertOrderedList', title: 'רשימה ממוספרת', Icon: ListOrdered },
 ];
 
-export function RichTextEditor({ id, value, onChange, placeholder, maxLength, labelledBy }: {
+export function RichTextEditor({ id, value, onChange, placeholder, labelledBy, heightClass = 'min-h-[96px] max-h-[180px]' }: {
   id: string;
   value: string;
   onChange: (html: string) => void;
   placeholder?: string;
-  maxLength: number;
   labelledBy?: string;
+  /** Height of the editing area (Tailwind classes). */
+  heightClass?: string;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const last = useRef<string | null>(null);
   const [active, setActive] = useState<Set<Fmt>>(new Set());
 
-  // Load a new value (e.g. another step was selected) without disturbing typing.
+  // Load a new value (e.g. another tab was selected) without disturbing typing.
   useEffect(() => {
     if (ref.current && value !== last.current) {
       ref.current.innerHTML = sanitizeRichText(value);
@@ -89,41 +90,37 @@ export function RichTextEditor({ id, value, onChange, placeholder, maxLength, la
     refreshActive();
   };
 
-  const length = richTextLength(value);
-  const empty = length === 0 && !/<(li|ul|ol)/i.test(value);
+  const empty = richTextLength(value) === 0 && !/<(li|ul|ol)/i.test(value);
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <div className="border border-gray-300 rounded-[10px] overflow-hidden focus-within:border-[#1B3A6B] bg-white">
-        <div className="flex items-center gap-0.5 px-1.5 py-1 border-b border-gray-100 bg-gray-50" role="toolbar" aria-label="עיצוב טקסט">
-          {TOOLS.map(({ cmd, title, Icon }, i) => (
-            <span key={cmd} className="flex items-center">
-              {i === 3 && <span className="w-px h-4 bg-gray-200 mx-1" aria-hidden="true" />}
-              <button type="button" title={title} aria-label={title} aria-pressed={active.has(cmd)}
-                onMouseDown={e => e.preventDefault()} onClick={() => run(cmd)}
-                className={`w-7 h-7 rounded flex items-center justify-center transition-colors ${active.has(cmd) ? 'bg-gray-200 text-gray-900' : 'text-gray-600 hover:bg-gray-100'}`}>
-                <Icon className="w-3.5 h-3.5" />
-              </button>
-            </span>
-          ))}
-        </div>
-        <div className="relative">
-          {empty && placeholder && (
-            <span className="absolute top-2.5 right-3 text-sm text-gray-400 pointer-events-none">{placeholder}</span>
-          )}
-          <div id={id} ref={ref} contentEditable suppressContentEditableWarning dir="rtl"
-            role="textbox" aria-multiline="true" aria-labelledby={labelledBy}
-            onInput={commit}
-            onKeyUp={refreshActive} onMouseUp={refreshActive} onFocus={refreshActive}
-            onPaste={e => {
-              // Paste as plain text so formatting from other apps doesn't come along.
-              e.preventDefault();
-              document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
-            }}
-            className="wn-rich min-h-[96px] max-h-[180px] overflow-auto px-3 py-2.5 text-sm leading-relaxed text-gray-900 focus:outline-none" />
-        </div>
+    <div className="border border-gray-300 rounded-[10px] overflow-hidden focus-within:border-[#1B3A6B] bg-white">
+      <div className="flex items-center gap-0.5 px-1.5 py-1 border-b border-gray-100 bg-gray-50" role="toolbar" aria-label="עיצוב טקסט">
+        {TOOLS.map(({ cmd, title, Icon }, i) => (
+          <span key={cmd} className="flex items-center">
+            {i === 3 && <span className="w-px h-4 bg-gray-200 mx-1" aria-hidden="true" />}
+            <button type="button" title={title} aria-label={title} aria-pressed={active.has(cmd)}
+              onMouseDown={e => e.preventDefault()} onClick={() => run(cmd)}
+              className={`w-7 h-7 rounded flex items-center justify-center transition-colors ${active.has(cmd) ? 'bg-gray-200 text-gray-900' : 'text-gray-600 hover:bg-gray-100'}`}>
+              <Icon className="w-3.5 h-3.5" />
+            </button>
+          </span>
+        ))}
       </div>
-      <span dir="ltr" className={`text-[11px] self-end ${length > maxLength ? 'text-red-700 font-medium' : 'text-gray-500'}`}>{length} / {maxLength}</span>
+      <div className="relative">
+        {empty && placeholder && (
+          <span className="absolute top-2.5 right-3 text-sm text-gray-400 pointer-events-none">{placeholder}</span>
+        )}
+        <div id={id} ref={ref} contentEditable suppressContentEditableWarning dir="rtl"
+          role="textbox" aria-multiline="true" aria-labelledby={labelledBy}
+          onInput={commit}
+          onKeyUp={refreshActive} onMouseUp={refreshActive} onFocus={refreshActive}
+          onPaste={e => {
+            // Paste as plain text so formatting from other apps doesn't come along.
+            e.preventDefault();
+            document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+          }}
+          className={`wn-rich ${heightClass} overflow-auto px-3 py-2.5 text-sm leading-relaxed text-gray-900 focus:outline-none`} />
+      </div>
     </div>
   );
 }
