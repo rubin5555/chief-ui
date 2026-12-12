@@ -22,7 +22,16 @@ export interface WhatsNewStep {
   media?: WhatsNewMedia;
 }
 
+/**
+ * The same mechanism carries two kinds of announcement:
+ *  - whatsNew: product updates, usually with an image per step.
+ *  - system:   system messages (maintenance, outages, notices), usually plain free text.
+ */
+export type AnnouncementKind = 'whatsNew' | 'system';
+
 export interface WhatsNewContent {
+  /** Missing on content saved before kinds existed: treated as 'whatsNew'. */
+  kind?: AnnouncementKind;
   steps: WhatsNewStep[];
   /** ISO local date-time, "YYYY-MM-DDTHH:mm" */
   start: string;
@@ -32,8 +41,25 @@ export interface WhatsNewContent {
 }
 
 export const MAX_STEPS = 5;
-/** Plain-text characters, formatting not counted. */
-export const MAX_DESC = 300;
+
+export interface KindConfig {
+  label: string;
+  /** Heading of the dialog users see. */
+  heading: string;
+  /** Plain-text characters per step, formatting not counted. */
+  maxDesc: number;
+  /** A step with no image: show the default art (true) or text only (false). */
+  placeholderArt: boolean;
+}
+
+export const KINDS: Record<AnnouncementKind, KindConfig> = {
+  whatsNew: { label: 'מה חדש', heading: 'מה חדש ב-Chief', maxDesc: 300, placeholderArt: true },
+  system: { label: 'הודעת מערכת', heading: 'הודעת מערכת', maxDesc: 1000, placeholderArt: false },
+};
+
+export function kindOf(content: Pick<WhatsNewContent, 'kind'>): AnnouncementKind {
+  return content.kind === 'system' ? 'system' : 'whatsNew';
+}
 
 const CONTENT_KEY = 'chief-whats-new';
 const SEEN_KEY = 'chief-whats-new-seen';
@@ -55,6 +81,7 @@ function defaultContent(): WhatsNewContent {
   return {
     start: isoLocal(start),
     end: isoLocal(end),
+    kind: 'whatsNew',
     revision: 'demo-3',
     steps: [
       {

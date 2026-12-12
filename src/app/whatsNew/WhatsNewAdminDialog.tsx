@@ -1,14 +1,28 @@
 import { useRef, useState } from 'react';
-import { X, Eye, Plus, Trash2, ChevronUp, ChevronDown, Upload, Sparkles, AlertCircle } from 'lucide-react';
+import { X, Eye, Plus, Trash2, ChevronUp, ChevronDown, Upload, AlertCircle, Sparkles, Megaphone } from 'lucide-react';
 import { RichTextEditor, richTextLength, sanitizeRichText } from './RichText';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { WhatsNewDialog, StepMedia } from './WhatsNewDialog';
 import {
-  loadContent, saveContent, newStepId, MAX_STEPS, MAX_DESC,
-  type WhatsNewStep, type WhatsNewMedia,
+  loadContent, saveContent, newStepId, kindOf, KINDS, MAX_STEPS,
+  type AnnouncementKind, type WhatsNewStep, type WhatsNewMedia,
 } from './store';
 
 const MAX_VIDEO_SECONDS = 20;
+
+/** Texts of the form that change with the kind. */
+const FORM_TEXT: Record<AnnouncementKind, { title: string; desc: string; noMedia: string }> = {
+  whatsNew: {
+    title: 'מה חדש, במשפט קצר',
+    desc: 'מה זה נותן למשתמש. אפשר להדגיש או לפרט ברשימה',
+    noMedia: 'בלי מדיה השלב יוצג עם איור ברירת מחדל.',
+  },
+  system: {
+    title: 'נושא ההודעה, למשל: עבודות תחזוקה ביום חמישי',
+    desc: 'תוכן ההודעה',
+    noMedia: 'בלי מדיה ההודעה תוצג כטקסט בלבד.',
+  },
+};
 
 function readFile(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -30,12 +44,13 @@ function videoDuration(url: string): Promise<number> {
 }
 
 /**
- * Developer-only dialog: edit the content of each step and the start–end window.
- * Saving replaces the current content (no history, no statuses).
+ * Developer-only dialog: choose the kind ("מה חדש" or "הודעת מערכת"), edit the content of
+ * each step and the start–end window. Saving replaces the current content (no history, no statuses).
  */
 export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
   const initial = useRef(loadContent()).current;
   const [steps, setSteps] = useState<WhatsNewStep[]>(initial.steps.length ? initial.steps : [{ id: newStepId(), title: '', desc: '' }]);
+  const [kind, setKind] = useState<AnnouncementKind>(kindOf(initial));
   const [sel, setSel] = useState(0);
   const [start, setStart] = useState(initial.start);
   const [end, setEnd] = useState(initial.end);
@@ -46,6 +61,8 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
 
   const idx = Math.min(sel, steps.length - 1);
   const cur = steps[idx];
+  const maxDesc = KINDS[kind].maxDesc;
+  const text = FORM_TEXT[kind];
 
   const update = (patch: Partial<WhatsNewStep>) =>
     setSteps(prev => prev.map((s, i) => (i === idx ? { ...s, ...patch } : s)));
@@ -91,8 +108,8 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
   const validate = (): string | null => {
     const emptyAt = steps.findIndex(s => !s.title.trim());
     if (emptyAt >= 0) return `לשלב ${emptyAt + 1} חסרה כותרת.`;
-    const longAt = steps.findIndex(s => richTextLength(s.desc) > MAX_DESC);
-    if (longAt >= 0) return `התיאור בשלב ${longAt + 1} ארוך מ-${MAX_DESC} תווים.`;
+    const longAt = steps.findIndex(s => richTextLength(s.desc) > maxDesc);
+    if (longAt >= 0) return `התיאור בשלב ${longAt + 1} ארוך מ-${maxDesc} תווים.`;
     if (!start || !end) return 'צריך לקבוע מתי זה מתחיל ומתי מסתיים.';
     if (new Date(end) <= new Date(start)) return 'מועד הסיום חייב להיות אחרי מועד ההתחלה.';
     return null;
@@ -102,7 +119,7 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
     const err = validate();
     if (err) { setError(err); return; }
     try {
-      saveContent({ steps: steps.map(s => ({ ...s, title: s.title.trim(), desc: richTextLength(s.desc) ? sanitizeRichText(s.desc) : '' })), start, end });
+      saveContent({ kind, steps: steps.map(s => ({ ...s, title: s.title.trim(), desc: richTextLength(s.desc) ? sanitizeRichText(s.desc) : '' })), start, end });
       onClose();
     } catch {
       setError('השמירה נכשלה: הקבצים גדולים מדי לאחסון בדפדפן. נסו תמונה קטנה יותר.');
@@ -118,8 +135,20 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
           {/* Header */}
           <div className="flex-shrink-0 px-6 py-5 border-b border-gray-100 flex items-center gap-3">
             <div className="flex-1 text-right">
-              <h2 id="wna-title" className="text-xl font-bold text-gray-900">ניהול "מה חדש"</h2>
+              <h2 id="wna-title" className="text-xl font-bold text-gray-900">הודעות למשתמשים</h2>
               <p className="text-[13px] text-gray-600 mt-0.5">התוכן שיקפוץ לכל המשתמשים, בכל מסך, פעם אחת</p>
+            </div>
+            <div role="radiogroup" aria-label="סוג ההודעה" className="h-10 p-1 rounded-[10px] bg-gray-100 flex gap-1">
+              {(Object.keys(KINDS) as AnnouncementKind[]).map(k => {
+                const on = k === kind;
+                const Icon = k === 'system' ? Megaphone : Sparkles;
+                return (
+                  <button key={k} type="button" role="radio" aria-checked={on} onClick={() => { setKind(k); setError(null); }}
+                    className={`px-3 rounded-[7px] text-[13px] font-medium flex items-center gap-1.5 ${on ? 'bg-white text-[#1B3A6B] shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}>
+                    <Icon className="w-3.5 h-3.5" /> {KINDS[k].label}
+                  </button>
+                );
+              })}
             </div>
             <button type="button" onClick={() => setPreview(true)}
               className="h-10 px-3.5 rounded-[10px] border border-gray-300 bg-white text-gray-900 text-[13px] font-medium flex items-center gap-1.5 hover:bg-gray-50">
@@ -144,9 +173,11 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
                       className="flex-1 min-w-0 flex items-center gap-2.5 p-2.5 text-right">
                       <span className={`w-[22px] h-[22px] rounded-full flex-shrink-0 flex items-center justify-center text-[11px] font-bold ${active ? 'bg-[#1B3A6B] text-white' : 'bg-gray-200 text-gray-700'}`}>{i + 1}</span>
                       <span className="flex-1 min-w-0 truncate text-[13px] font-semibold text-gray-900">{s.title || 'שלב חדש'}</span>
-                      <span className="w-10 h-6 rounded-[5px] overflow-hidden flex-shrink-0 border border-gray-200" aria-hidden="true">
-                        {s.media ? <StepMedia step={s} index={i} /> : <span className="block w-full h-full" />}
-                      </span>
+                      {s.media && (
+                        <span className="w-10 h-6 rounded-[5px] overflow-hidden flex-shrink-0 border border-gray-200" aria-hidden="true">
+                          <StepMedia step={s} index={i} />
+                        </span>
+                      )}
                     </button>
                     <div className="flex flex-col pl-1.5">
                       <button type="button" onClick={() => moveStep(i, i - 1)} disabled={i === 0}
@@ -186,20 +217,20 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
                 <div className="flex flex-col gap-1.5">
                   <label htmlFor="wna-step-title" className="text-xs font-medium text-gray-600">כותרת</label>
                   <input id="wna-step-title" value={cur.title} onChange={e => { update({ title: e.target.value }); setError(null); }}
-                    placeholder="מה חדש, במשפט קצר"
+                    placeholder={text.title}
                     className="h-[42px] border border-gray-300 rounded-[10px] px-3 text-sm text-gray-900 focus:outline-none focus:border-[#1B3A6B]" />
                 </div>
                 <div className="flex flex-col gap-1.5">
                   <span id="wna-step-desc-label" className="text-xs font-medium text-gray-600">תיאור</span>
-                  <RichTextEditor id="wna-step-desc" labelledBy="wna-step-desc-label" value={cur.desc} maxLength={MAX_DESC}
+                  <RichTextEditor id="wna-step-desc" labelledBy="wna-step-desc-label" value={cur.desc} maxLength={maxDesc}
                     onChange={html => { update({ desc: html }); setError(null); }}
-                    placeholder="מה זה נותן למשתמש. אפשר להדגיש או לפרט ברשימה" />
+                    placeholder={text.desc} />
                 </div>
               </div>
 
               {/* Media */}
               <div className="w-[250px] flex-shrink-0 flex flex-col gap-1.5 pt-[50px]">
-                <span className="text-xs font-medium text-gray-600">תמונה / GIF / סרטון</span>
+                <span className="text-xs font-medium text-gray-600">תמונה / GIF / סרטון <span className="font-normal text-gray-500">(לא חובה)</span></span>
                 <input ref={fileRef} type="file" accept="image/png,image/jpeg,image/gif,image/webp,video/mp4" className="hidden"
                   onChange={e => { onFile(e.target.files?.[0]); e.target.value = ''; }} />
                 {cur.media ? (
@@ -227,7 +258,7 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
                 {mediaError && <span className="text-xs text-red-700">{mediaError}</span>}
                 <span className="text-[11px] leading-relaxed text-gray-500">
                   PNG, JPG, GIF או MP4 עד {MAX_VIDEO_SECONDS} שניות, ביחס 16:9.
-                  בלי מדיה השלב יוצג עם איור ברירת מחדל <Sparkles className="inline w-3 h-3" />
+                  {' '}{text.noMedia}
                 </span>
               </div>
             </div>
@@ -258,7 +289,7 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      {preview && <WhatsNewDialog preview content={{ steps }} onClose={() => setPreview(false)} />}
+      {preview && <WhatsNewDialog preview content={{ kind, steps }} onClose={() => setPreview(false)} />}
     </>
   );
 }

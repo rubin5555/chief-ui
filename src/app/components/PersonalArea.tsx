@@ -2085,7 +2085,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                 </button>
               </div>
 
-              {/* Developers only: manage the "What's new" dialog */}
+              {/* Developers only: manage announcements ("What's new" and system messages) */}
               {isDeveloper && (
                 <div className="mt-4 rounded-2xl border border-[#C9D5E8] bg-white p-3.5 flex flex-col gap-2.5">
                   <div className="flex items-center gap-2.5">
@@ -2093,8 +2093,8 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                       <Sparkles className="w-4 h-4 text-white" />
                     </div>
                     <div className="flex-1 text-right min-w-0">
-                      <p className="text-xs font-bold text-gray-900">ניהול "מה חדש"</p>
-                      <p className="text-[11px] text-gray-500 mt-0.5">פרסום ותזמון עדכונים למשתמשים</p>
+                      <p className="text-xs font-bold text-gray-900">מה חדש והודעות מערכת</p>
+                      <p className="text-[11px] text-gray-500 mt-0.5">פרסום ותזמון הודעות לכל המשתמשים</p>
                     </div>
                     <span className="text-[10px] font-semibold text-violet-700 bg-violet-50 px-2 py-0.5 rounded-full whitespace-nowrap">למפתחים</span>
                   </div>

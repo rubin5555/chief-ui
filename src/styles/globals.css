@@ -88,6 +88,7 @@
 .wn-rich b, .wn-rich strong { font-weight: 700; }
 .wn-rich i, .wn-rich em { font-style: italic; }
 .wn-rich u { text-decoration: underline; }
+.wn-rich p + p, .wn-rich div + div { margin-top: 0.5rem; }
 
 /* "What's new" motion */
 @keyframes wn-pop { from { opacity: 0; transform: translateY(8px) scale(0.97); } to { opacity: 1; transform: none; } }
