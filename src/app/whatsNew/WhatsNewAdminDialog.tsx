@@ -4,8 +4,8 @@ import { RichTextEditor, richTextLength, sanitizeRichText } from './RichText';
 import { DateTimePicker } from '../components/DateTimePicker';
 import { WhatsNewDialog, StepMedia } from './WhatsNewDialog';
 import {
-  loadContent, saveContent, newStepId, kindOf, KINDS, MAX_STEPS,
-  type AnnouncementKind, type WhatsNewStep, type WhatsNewMedia,
+  loadContent, saveContent, newStepId, KINDS, KIND_ORDER, MAX_STEPS,
+  type AnnouncementKind, type WhatsNewContent, type WhatsNewStep, type WhatsNewMedia,
 } from './store';
 
 const MAX_VIDEO_SECONDS = 20;
@@ -43,17 +43,33 @@ function videoDuration(url: string): Promise<number> {
   });
 }
 
+interface Draft { steps: WhatsNewStep[]; start: string; end: string }
+
+const blankStep = (): WhatsNewStep => ({ id: newStepId(), title: '', desc: '' });
+const toDraft = (c: WhatsNewContent): Draft => ({ steps: c.steps.length ? c.steps : [blankStep()], start: c.start, end: c.end });
+/** A draft with nothing written in it: saving it unpublishes that kind. */
+const isBlank = (d: Draft) => d.steps.every(st => !st.title.trim() && !richTextLength(st.desc) && !st.media);
+
 /**
- * Developer-only dialog: choose the kind ("מה חדש" or "הודעת מערכת"), edit the content of
- * each step and the start–end window. Saving replaces the current content (no history, no statuses).
+ * Developer-only dialog, one tab per kind ("הודעת מערכת", "מה חדש"). Each kind has its own
+ * steps and start–end window, so both can run at the same time. Saving replaces the content of
+ * the tabs that changed (no history, no statuses); an emptied tab is taken down.
  */
 export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
-  const initial = useRef(loadContent()).current;
-  const [steps, setSteps] = useState<WhatsNewStep[]>(initial.steps.length ? initial.steps : [{ id: newStepId(), title: '', desc: '' }]);
-  const [kind, setKind] = useState<AnnouncementKind>(kindOf(initial));
+  const saved = useRef({ system: loadContent('system'), whatsNew: loadContent('whatsNew') }).current;
+  const [drafts, setDrafts] = useState<Record<AnnouncementKind, Draft>>(() => ({ system: toDraft(saved.system), whatsNew: toDraft(saved.whatsNew) }));
+  const initialDrafts = useRef(drafts).current;
+  // Open on the tab that has something; "what's new" when both or neither do.
+  const [kind, setKind] = useState<AnnouncementKind>(saved.system.steps.length && !saved.whatsNew.steps.length ? 'system' : 'whatsNew');
   const [sel, setSel] = useState(0);
-  const [start, setStart] = useState(initial.start);
-  const [end, setEnd] = useState(initial.end);
+
+  const draft = drafts[kind];
+  const { steps, start, end } = draft;
+  const patchDraft = (fn: (d: Draft) => Partial<Draft>) =>
+    setDrafts(prev => ({ ...prev, [kind]: { ...prev[kind], ...fn(prev[kind]) } }));
+  const setSteps = (fn: (prev: WhatsNewStep[]) => WhatsNewStep[]) => patchDraft(d => ({ steps: fn(d.steps) }));
+  const setStart = (v: string) => patchDraft(() => ({ start: v }));
+  const setEnd = (v: string) => patchDraft(() => ({ end: v }));
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
@@ -105,21 +121,36 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
     update({ media });
   };
 
-  const validate = (): string | null => {
-    const emptyAt = steps.findIndex(s => !s.title.trim());
+  const switchTab = (k: AnnouncementKind) => {
+    setKind(k); setSel(0); setError(null); setMediaError(null);
+  };
+
+  const validate = (k: AnnouncementKind, d: Draft): string | null => {
+    const max = KINDS[k].maxDesc;
+    const emptyAt = d.steps.findIndex(s => !s.title.trim());
     if (emptyAt >= 0) return `לשלב ${emptyAt + 1} חסרה כותרת.`;
-    const longAt = steps.findIndex(s => richTextLength(s.desc) > maxDesc);
-    if (longAt >= 0) return `התיאור בשלב ${longAt + 1} ארוך מ-${maxDesc} תווים.`;
-    if (!start || !end) return 'צריך לקבוע מתי זה מתחיל ומתי מסתיים.';
-    if (new Date(end) <= new Date(start)) return 'מועד הסיום חייב להיות אחרי מועד ההתחלה.';
+    const longAt = d.steps.findIndex(s => richTextLength(s.desc) > max);
+    if (longAt >= 0) return `התיאור בשלב ${longAt + 1} ארוך מ-${max} תווים.`;
+    if (!d.start || !d.end) return 'צריך לקבוע מתי זה מתחיל ומתי מסתיים.';
+    if (new Date(d.end) <= new Date(d.start)) return 'מועד הסיום חייב להיות אחרי מועד ההתחלה.';
     return null;
   };
 
   const save = () => {
-    const err = validate();
-    if (err) { setError(err); return; }
+    const changed = KIND_ORDER.filter(k => JSON.stringify(drafts[k]) !== JSON.stringify(initialDrafts[k]));
+    for (const k of changed) {
+      const err = isBlank(drafts[k]) ? null : validate(k, drafts[k]);
+      if (err) { switchTab(k); setError(err); return; }
+    }
     try {
-      saveContent({ kind, steps: steps.map(s => ({ ...s, title: s.title.trim(), desc: richTextLength(s.desc) ? sanitizeRichText(s.desc) : '' })), start, end });
+      for (const k of changed) {
+        const d = drafts[k];
+        saveContent(k, {
+          steps: isBlank(d) ? [] : d.steps.map(s => ({ ...s, title: s.title.trim(), desc: richTextLength(s.desc) ? sanitizeRichText(s.desc) : '' })),
+          start: d.start,
+          end: d.end,
+        });
+      }
       onClose();
     } catch {
       setError('השמירה נכשלה: הקבצים גדולים מדי לאחסון בדפדפן. נסו תמונה קטנה יותר.');
@@ -133,31 +164,37 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
           className="bg-white rounded-[20px] shadow-[0_24px_64px_rgba(15,23,42,0.28)] w-[980px] max-w-full max-h-full overflow-hidden flex flex-col">
 
           {/* Header */}
-          <div className="flex-shrink-0 px-6 py-5 border-b border-gray-100 flex items-center gap-3">
+          <div className="flex-shrink-0 px-6 pt-5 flex items-center gap-3">
             <div className="flex-1 text-right">
               <h2 id="wna-title" className="text-xl font-bold text-gray-900">הודעות למשתמשים</h2>
-              <p className="text-[13px] text-gray-600 mt-0.5">התוכן שיקפוץ לכל המשתמשים, בכל מסך, פעם אחת</p>
+              <p className="text-[13px] text-gray-600 mt-0.5">קופץ לכל המשתמשים, בכל מסך, פעם אחת. לכל סוג תוכן ולוח זמנים משלו.</p>
             </div>
-            <div role="radiogroup" aria-label="סוג ההודעה" className="h-10 p-1 rounded-[10px] bg-gray-100 flex gap-1">
-              {(Object.keys(KINDS) as AnnouncementKind[]).map(k => {
-                const on = k === kind;
-                const Icon = k === 'system' ? Megaphone : Sparkles;
-                return (
-                  <button key={k} type="button" role="radio" aria-checked={on} onClick={() => { setKind(k); setError(null); }}
-                    className={`px-3 rounded-[7px] text-[13px] font-medium flex items-center gap-1.5 ${on ? 'bg-white text-[#1B3A6B] shadow-sm' : 'text-gray-700 hover:text-gray-900'}`}>
-                    <Icon className="w-3.5 h-3.5" /> {KINDS[k].label}
-                  </button>
-                );
-              })}
-            </div>
-            <button type="button" onClick={() => setPreview(true)}
-              className="h-10 px-3.5 rounded-[10px] border border-gray-300 bg-white text-gray-900 text-[13px] font-medium flex items-center gap-1.5 hover:bg-gray-50">
+            <button type="button" onClick={() => setPreview(true)} disabled={isBlank(draft)}
+              className="h-10 px-3.5 rounded-[10px] border border-gray-300 bg-white text-gray-900 text-[13px] font-medium flex items-center gap-1.5 hover:bg-gray-50 disabled:opacity-40 disabled:hover:bg-white">
               <Eye className="w-4 h-4" /> תצוגה מקדימה
             </button>
             <button type="button" onClick={onClose} aria-label="סגירה"
               className="w-10 h-10 rounded-[10px] bg-gray-100 text-gray-700 flex items-center justify-center hover:bg-gray-200">
               <X className="w-4 h-4" />
             </button>
+          </div>
+
+          {/* One tab per kind */}
+          <div role="tablist" aria-label="סוג ההודעה" className="flex-shrink-0 px-6 mt-3 border-b border-gray-200 flex gap-5">
+            {KIND_ORDER.map(k => {
+              const on = k === kind;
+              const Icon = k === 'system' ? Megaphone : Sparkles;
+              const has = !isBlank(drafts[k]);
+              return (
+                <button key={k} type="button" role="tab" aria-selected={on} onClick={() => switchTab(k)}
+                  className={`-mb-px h-11 border-b-2 text-[14px] flex items-center gap-1.5 ${on ? 'border-[#1B3A6B] text-[#1B3A6B] font-semibold' : 'border-transparent text-gray-600 hover:text-gray-900'}`}>
+                  <Icon className="w-4 h-4" /> {KINDS[k].label}
+                  {has
+                    ? <span className="w-1.5 h-1.5 rounded-full bg-[#2D9B8A]" title="יש תוכן" />
+                    : <span className="text-[11px] font-normal text-gray-500">(ריק)</span>}
+                </button>
+              );
+            })}
           </div>
 
           <div className="flex flex-1 min-h-0 overflow-auto">
@@ -276,6 +313,14 @@ export function WhatsNewAdminDialog({ onClose }: { onClose: () => void }) {
               </div>
             </div>
             <div className="flex-1" />
+            {saved[kind].steps.length > 0 && (isBlank(draft)
+              ? <span className="text-[13px] text-amber-800 self-end leading-[44px]">בשמירה התוכן יוסר מהמשתמשים.</span>
+              : (
+                <button type="button" onClick={() => { patchDraft(() => ({ steps: [blankStep()] })); setSel(0); setError(null); }}
+                  className="h-11 px-3 rounded-xl text-red-700 text-sm flex items-center gap-1.5 hover:bg-red-50">
+                  <Trash2 className="w-4 h-4" /> הסרת הפרסום
+                </button>
+              ))}
             {error && (
               <span role="alert" className="text-[13px] text-red-700 flex items-center gap-1.5 self-center">
                 <AlertCircle className="w-4 h-4" /> {error}

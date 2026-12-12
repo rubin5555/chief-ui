@@ -1,17 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
 import { WhatsNewDialog } from './WhatsNewDialog';
-import { hasSeen, isInWindow, loadContent, markSeen, onContentChange, type WhatsNewContent } from './store';
+import { isDue, kindOf, KIND_ORDER, loadContent, markSeen, onContentChange, type WhatsNewContent } from './store';
 
 /**
- * Mounted once at the app root, so the dialog pops on whatever screen the user is on.
- * It shows the current content once per user while "now" is inside its start–end window.
+ * Mounted once at the app root, so announcements pop on whatever screen the user is on.
+ * Each kind ("הודעת מערכת", "מה חדש") shows once per user while "now" is inside its own
+ * start–end window. When both are due, the system message comes first and the other follows it.
  */
 export function WhatsNewHost() {
   const [content, setContent] = useState<WhatsNewContent | null>(null);
 
   const check = useCallback(() => {
-    const c = loadContent();
-    setContent(c.steps.length > 0 && isInWindow(c) && !hasSeen(c) ? c : null);
+    const next = KIND_ORDER.map(loadContent).find(c => isDue(c)) ?? null;
+    // Don't swap a dialog the user is reading for another one.
+    setContent(cur => {
+      if (cur) {
+        const live = loadContent(kindOf(cur));
+        if (live.revision === cur.revision && isDue(live)) return cur;
+      }
+      return next;
+    });
   }, []);
 
   useEffect(() => {
@@ -26,8 +34,11 @@ export function WhatsNewHost() {
   const close = useCallback(() => {
     if (content) markSeen(content);
     setContent(null);
-  }, [content]);
+    // The next announcement, if any, after a short pause.
+    window.setTimeout(check, 400);
+  }, [content, check]);
 
   if (!content) return null;
-  return <WhatsNewDialog content={content} onClose={close} />;
+  // key: a new dialog (fresh step state) for each announcement.
+  return <WhatsNewDialog key={`${content.kind}-${content.revision}`} content={content} onClose={close} />;
 }

@@ -23,15 +23,17 @@ export interface WhatsNewStep {
 }
 
 /**
- * The same mechanism carries two kinds of announcement:
+ * The same mechanism carries two kinds of announcement, each published and scheduled on its own
+ * (both can run at the same time):
  *  - whatsNew: product updates, usually with an image per step.
  *  - system:   system messages (maintenance, outages, notices), usually plain free text.
  */
 export type AnnouncementKind = 'whatsNew' | 'system';
 
 export interface WhatsNewContent {
-  /** Missing on content saved before kinds existed: treated as 'whatsNew'. */
+  /** Set by loadContent. Optional so a dialog preview can pass just the steps. */
   kind?: AnnouncementKind;
+  /** No steps = nothing published for this kind. */
   steps: WhatsNewStep[];
   /** ISO local date-time, "YYYY-MM-DDTHH:mm" */
   start: string;
@@ -52,6 +54,9 @@ export interface KindConfig {
   placeholderArt: boolean;
 }
 
+/** Order of the tabs, and the order in which announcements pop when both are due. */
+export const KIND_ORDER: AnnouncementKind[] = ['system', 'whatsNew'];
+
 export const KINDS: Record<AnnouncementKind, KindConfig> = {
   whatsNew: { label: 'מה חדש', heading: 'מה חדש ב-Chief', maxDesc: 300, placeholderArt: true },
   system: { label: 'הודעת מערכת', heading: 'הודעת מערכת', maxDesc: 1000, placeholderArt: false },
@@ -61,8 +66,8 @@ export function kindOf(content: Pick<WhatsNewContent, 'kind'>): AnnouncementKind
   return content.kind === 'system' ? 'system' : 'whatsNew';
 }
 
-const CONTENT_KEY = 'chief-whats-new';
-const SEEN_KEY = 'chief-whats-new-seen';
+const CONTENT_KEY: Record<AnnouncementKind, string> = { whatsNew: 'chief-whats-new', system: 'chief-system-message' };
+const SEEN_KEY: Record<AnnouncementKind, string> = { whatsNew: 'chief-whats-new-seen', system: 'chief-system-message-seen' };
 const CHANGE_EVENT = 'chief-whats-new-change';
 
 function isoLocal(d: Date): string {
@@ -74,7 +79,14 @@ export function newStepId(): string {
   return `s-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
-function defaultContent(): WhatsNewContent {
+function emptyContent(kind: AnnouncementKind): WhatsNewContent {
+  const now = new Date();
+  return { kind, steps: [], start: isoLocal(now), end: isoLocal(new Date(now.getTime() + 3 * 24 * 3600 * 1000)), revision: 'empty' };
+}
+
+/** Demo: "what's new" starts with three example steps; there is no system message. */
+function defaultContent(kind: AnnouncementKind): WhatsNewContent {
+  if (kind === 'system') return emptyContent(kind);
   const now = new Date();
   const start = new Date(now.getTime() - 24 * 3600 * 1000);
   const end = new Date(now.getTime() + 14 * 24 * 3600 * 1000);
@@ -106,31 +118,39 @@ function defaultContent(): WhatsNewContent {
   };
 }
 
-export function loadContent(): WhatsNewContent {
+export function loadContent(kind: AnnouncementKind): WhatsNewContent {
   try {
-    const raw = localStorage.getItem(CONTENT_KEY);
+    const raw = localStorage.getItem(CONTENT_KEY[kind]);
     if (raw) {
       const parsed = JSON.parse(raw) as WhatsNewContent;
-      if (Array.isArray(parsed.steps)) return parsed;
+      if (Array.isArray(parsed.steps)) return { ...parsed, kind };
     }
   } catch { /* fall through to the demo content */ }
-  return defaultContent();
+  return defaultContent(kind);
 }
 
-/** Saves the content as a new revision. Throws if the browser storage is full (large media). */
-export function saveContent(content: Omit<WhatsNewContent, 'revision'>): WhatsNewContent {
-  const next: WhatsNewContent = { ...content, revision: `r-${Date.now()}` };
-  localStorage.setItem(CONTENT_KEY, JSON.stringify(next));
+/**
+ * Saves the content of one kind as a new revision; empty steps unpublish it.
+ * Throws if the browser storage is full (large media).
+ */
+export function saveContent(kind: AnnouncementKind, content: Omit<WhatsNewContent, 'revision' | 'kind'>): WhatsNewContent {
+  const next: WhatsNewContent = { ...content, kind, revision: `r-${Date.now()}` };
+  localStorage.setItem(CONTENT_KEY[kind], JSON.stringify(next));
   window.dispatchEvent(new Event(CHANGE_EVENT));
   return next;
 }
 
 export function hasSeen(content: WhatsNewContent): boolean {
-  try { return localStorage.getItem(SEEN_KEY) === content.revision; } catch { return false; }
+  try { return localStorage.getItem(SEEN_KEY[kindOf(content)]) === content.revision; } catch { return false; }
 }
 
 export function markSeen(content: WhatsNewContent): void {
-  try { localStorage.setItem(SEEN_KEY, content.revision); } catch { /* ignore */ }
+  try { localStorage.setItem(SEEN_KEY[kindOf(content)], content.revision); } catch { /* ignore */ }
+}
+
+/** Whether this user should see the content now. */
+export function isDue(content: WhatsNewContent, now = new Date()): boolean {
+  return content.steps.length > 0 && isInWindow(content, now) && !hasSeen(content);
 }
 
 export function isInWindow(content: WhatsNewContent, now = new Date()): boolean {
