@@ -13,7 +13,7 @@ type UseListRegistrationParams = {
 /** Registers a list with its scope and returns the item keys and items to show (the drag order while dragging). */
 export const useListRegistration = ({ scope, type, parentId, items, renderItem }: UseListRegistrationParams) => {
   'use no memo'; // React Compiler: keep as written (refs are read and written during render).
-  const { registeredLists, itemsByKey, listOrders, reorder } = scope;
+  const { registeredLists, mountedListOwners, itemsByKey, listOrders, reorder } = scope;
   const listKey = toListKey(type, parentId);
   const baseItemKeys = items.map(item => toItemKey(type, reorder.getId(item)));
 
@@ -22,6 +22,13 @@ export const useListRegistration = ({ scope, type, parentId, items, renderItem }
   const owner = useRef({}).current;
   registeredLists.set(listKey, { listKey, type, parentId, itemKeys: baseItemKeys, renderItem, owner });
   items.forEach(item => itemsByKey.set(toItemKey(type, reorder.getId(item)), item));
+  // Mounted instances per list key, so a list rendered twice for the same parent can be reported.
+  useEffect(() => {
+    const listOwners = mountedListOwners.get(listKey) ?? new Set<object>();
+    listOwners.add(owner);
+    mountedListOwners.set(listKey, listOwners);
+    return () => { listOwners.delete(owner); };
+  }, [mountedListOwners, listKey, owner]);
   useEffect(() => () => {
     if (registeredLists.get(listKey)?.owner === owner) registeredLists.delete(listKey);
   }, [registeredLists, listKey, owner]);

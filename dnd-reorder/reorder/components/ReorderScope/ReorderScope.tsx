@@ -1,10 +1,11 @@
 // Orchestrator of the UI layer: composes the drag hooks with dnd-kit's DndContext.
 // It owns every drag visual (handle, lifted copy, landing slot, target list), so a screen only renders its items.
-import { useMemo, useRef, type ReactNode } from 'react';
+import { useContext, useMemo, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { DndContext, DragOverlay, KeyboardSensor, MeasuringStrategy, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { ACTIVATION_DISTANCE_PX, DROP_ANIMATION } from '../../consts/drag.consts';
 import { ReorderScopeContext } from '../../context/reorderScope.context';
+import { useIntegrationChecks } from '../../hooks/useIntegrationChecks';
 import { useCollisionDetection } from '../../hooks/useCollisionDetection';
 import { useDragHandlers } from '../../hooks/useDragHandlers';
 import { useDragState } from '../../hooks/useDragState';
@@ -28,12 +29,17 @@ export const ReorderScope = <TTree, TItem>({ reorder: typedReorder, className, c
   'use no memo'; // React Compiler: keep as written (refs are read and written during render).
   // Inside the package items are opaque: they are only passed back to your own callbacks.
   const reorder = typedReorder as unknown as AnyReorder;
+  if (useContext(ReorderScopeContext)) {
+    throw new Error('[dnd-reorder] ReorderScope inside another ReorderScope. Use one ReorderScope per screen, around all levels.');
+  }
   useServiceStyles();
   // Filled by every SortableList during render (see useListRegistration).
   const registeredLists = useRef(new Map<string, RegisteredList>()).current;
   const itemsByKey = useRef(new Map<string, unknown>()).current;
+  const mountedListOwners = useRef(new Map<string, Set<object>>()).current;
 
   const dragState = useDragState();
+  useIntegrationChecks({ registeredLists, mountedListOwners, listOrders: dragState.listOrders });
   const { isDropTarget, clearDropRuleCache } = useDropRules({ reorder, itemsByKey });
   const { collisionDetection, markCrossedList, resetCollisions } = useCollisionDetection(dragState, isDropTarget);
   const keyboardCoordinates = useKeyboardCoordinates(dragState, isDropTarget);
@@ -56,8 +62,8 @@ export const ReorderScope = <TTree, TItem>({ reorder: typedReorder, className, c
 
   const { listOrders, activeDrag } = dragState;
   const scopeValue = useMemo(
-    () => ({ registeredLists, itemsByKey, listOrders, activeDrag, reorder }),
-    [registeredLists, itemsByKey, listOrders, activeDrag, reorder],
+    () => ({ registeredLists, mountedListOwners, itemsByKey, listOrders, activeDrag, reorder }),
+    [registeredLists, mountedListOwners, itemsByKey, listOrders, activeDrag, reorder],
   );
 
   return (

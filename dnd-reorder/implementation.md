@@ -223,6 +223,11 @@ The product look for these lists is fixed. Copy it exactly, do not redesign it:
 | The order jumps back only after a refetch | The server did not save it, or saved a different position. Check the mutation's arguments. |
 | An item cannot move to another parent | `crossParent` for that level is not `true`. |
 | The list does not move immediately | You render from your own data instead of `reorder.tree`. |
+| Console: `[dnd-reorder] ... has no id` | `getId` for that level returns nothing. Pass `getId` with the real id field. |
+| Console: `[dnd-reorder] ... appears more than once` | Ids repeat within a level (for example subsections numbered 1, 2, 3 under every section). Return a value unique per level from `getId`, such as `${parentId}-${id}`. |
+| Console: `[dnd-reorder] Two or more SortableList ...` | The same level and parent is rendered twice, or `parent` has no id. Pass the item itself as `parent`. |
+| Error "ReorderScope inside another ReorderScope" | Use one `ReorderScope` per screen, around all levels. |
+| "Maximum update depth exceeded" while dragging | Fix every `[dnd-reorder]` console message first. Then check that no old drag props or handlers (`draggable`, `onDragOver`, a `setState` on hover) remain on the rows. |
 
 ## Dependencies
 

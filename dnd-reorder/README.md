@@ -53,6 +53,7 @@ reorder/
     itemKey.utils.ts                 level + id keys
     accessibility.utils.ts           screen-reader texts
     defaults.utils.ts                default getId / getLabel
+    integrationChecks.utils.ts       finds those mistakes
   context/reorderScope.context.ts  scope and preview contexts
   hooks/
     useReorder.ts                    ORCHESTRATOR of the engine: tree + queue + drop entry point
@@ -65,6 +66,7 @@ reorder/
     useDragHandlers.ts               drag start / over / end / cancel
     useListRegistration.ts           a list registers its items with the scope
     useServiceStyles.ts              injects the package CSS once
+    useIntegrationChecks.ts          logs integration mistakes (missing / duplicate ids, duplicate lists)
   components/
     ReorderScope/ReorderScope.tsx    ORCHESTRATOR of the UI: composes the drag hooks with DndContext
     ReorderScope/LiftedItem.tsx      the full-size copy that follows the pointer

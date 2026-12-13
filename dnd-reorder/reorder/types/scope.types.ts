@@ -42,6 +42,8 @@ export type DroppableData = {
 
 export type ReorderScopeValue = {
   registeredLists: Map<string, RegisteredList>;
+  /** Mounted SortableList instances per list key (see useIntegrationChecks). */
+  mountedListOwners: Map<string, Set<object>>;
   itemsByKey: Map<string, unknown>;
   listOrders: ListOrders | null;
   activeDrag: ActiveDrag | null;
