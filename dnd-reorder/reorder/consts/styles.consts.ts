@@ -19,5 +19,7 @@ export const REORDER_STYLES = `
   background: rgba(27, 58, 107, .05); background: color-mix(in srgb, var(--rdnd-accent, #1B3A6B) 5%, transparent); }
 .rdnd-lifted { cursor: grabbing; border-radius: 12px; box-shadow: 0 18px 36px -12px rgba(15, 23, 42, .35), 0 0 0 2px var(--rdnd-accent, #1B3A6B); }
 body.rdnd-dragging, body.rdnd-dragging * { cursor: grabbing !important; }
+/* While dragging: the page's smooth scrolling slows auto-scroll, and scroll anchoring makes it jump when an item moves above the viewport. */
+html:has(body.rdnd-dragging), body.rdnd-dragging, body.rdnd-dragging * { scroll-behavior: auto !important; overflow-anchor: none !important; }
 @media (prefers-reduced-motion: reduce) { .rdnd-list { transition: none; } }
 `;
