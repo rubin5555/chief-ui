@@ -20,7 +20,10 @@ export const useListRegistration = ({ scope, type, parentId, items, renderItem }
   // Registered during render, so the snapshot taken at drag start is always current.
   // On unmount, remove only our own entry: a list that moved with its parent has already re-registered itself.
   const owner = useRef({}).current;
-  registeredLists.set(listKey, { listKey, type, parentId, itemKeys: baseItemKeys, renderItem, owner });
+  const registration = { listKey, type, parentId, itemKeys: baseItemKeys, renderItem, owner };
+  registeredLists.set(listKey, registration);
+  const registrationRef = useRef(registration);
+  registrationRef.current = registration;
   items.forEach(item => itemsByKey.set(toItemKey(type, reorder.getId(item)), item));
   // Mounted instances per list key, so a list rendered twice for the same parent can be reported.
   useEffect(() => {
@@ -29,8 +32,13 @@ export const useListRegistration = ({ scope, type, parentId, items, renderItem }
     mountedListOwners.set(listKey, listOwners);
     return () => { listOwners.delete(owner); };
   }, [mountedListOwners, listKey, owner]);
-  useEffect(() => () => {
-    if (registeredLists.get(listKey)?.owner === owner) registeredLists.delete(listKey);
+  useEffect(() => {
+    // Register again on mount: StrictMode (dev) runs this cleanup once right after the first mount, and a list
+    // that does not re-render would stay unregistered, so the first drag would not see it as a target.
+    registeredLists.set(listKey, registrationRef.current);
+    return () => {
+      if (registeredLists.get(listKey)?.owner === owner) registeredLists.delete(listKey);
+    };
   }, [registeredLists, listKey, owner]);
 
   // Keep the same array while the order is the same: dnd-kit re-measures whenever `items` changes identity,
