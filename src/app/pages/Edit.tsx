@@ -1702,34 +1702,43 @@ const SOURCE_MOCK_TITLES: Record<string, string> = {
   's1': 'כללי', 's1-1': 'היחידה המבצעת', 's1-2': 'פרטי המשלוח',
   's2': 'לוח זמנים', 's2-1': 'פעולות בשבוע הקרוב',
 };
-type SourceMockBlock = { system: string; action: string; rows: [string, string][] };
-const SOURCE_MOCK_BLOCKS: Record<string, SourceMockBlock> = {
-  's1-1': { system: 'UniTree', action: 'הבאת יחידת אב', rows: [['שם היחידה', 'יחידה 202'], ['מפקד היחידה', 'סא״ל דנה לוי'], ['מספר חיילים', '412']] },
-  's1-2': { system: 'LineApp', action: 'הבאת פרטי משלוח', rows: [['מספר משלוח', '2026-51-004'], ['יעד המשלוח', 'מחסן שדה 2'], ['רשימת פריטים', '14 פריטים']] },
-  's2-1': { system: 'Ganttit', action: 'הבאת פרטי פעולה', rows: [['שם הפעולה', 'מבצע שחר'], ['תאריך הפעולה', '18/12/2026'], ['איזור הפעולה', 'צפון']] },
+// Source data is injected into the order as plain content (text + tables); nothing marks which system it came from.
+const NF = 'לא נמצא מידע';
+const SOURCE_MOCK_TEXT: Record<'ok' | 'partial', Record<string, string>> = {
+  ok: {
+    's1-1': 'היחידה המבצעת היא יחידה 202, בפיקוד סא״ל דנה לוי. בסד״כ היחידה 412 חיילים, מתוכם 38 קצינים.',
+    's1-2': 'משלוח מס׳ 2026-51-004 ייצא ממחסן ראשי א׳ אל מחסן שדה 2 בתאריך 17/12/2026. פירוט הפריטים:',
+    's2-1': 'להלן הפעולות המתוכננות בשבוע הקרוב:',
+  },
+  partial: {
+    's1-1': 'היחידה המבצעת היא יחידה 202, בפיקוד סא״ל דנה לוי. בסד״כ היחידה 412 חיילים, מתוכם 38 קצינים.',
+    's1-2': `משלוח מס׳ ${NF} ייצא ממחסן ראשי א׳ אל ${NF} בתאריך ${NF}. פירוט הפריטים:`,
+    's2-1': 'להלן הפעולות המתוכננות בשבוע הקרוב:',
+  },
 };
-const SOURCE_MOCK_FAILED = new Set(['LineApp']);
+type SourceMockTable = { system: string; head: string[]; rows: string[][] };
+const SOURCE_MOCK_TABLES: Record<string, SourceMockTable> = {
+  's1-2': { system: 'LineApp', head: ['פריט', 'כמות', 'יחידת מידה'], rows: [['גנרטור 5KW', '4', 'יח׳'], ['מים מינרליים', '120', 'ארגזים'], ['ערכת עזרה ראשונה', '25', 'יח׳']] },
+  's2-1': { system: 'Ganttit', head: ['שם הפעולה', 'תאריך', 'איזור'], rows: [['מבצע שחר', '18/12/2026', 'צפון'], ['מבצע ברק', '19/12/2026', 'מרכז'], ['מבצע סערה', '21/12/2026', 'צפון']] },
+};
 
-function SourceMockBlockView({ block, failed }: { block: SourceMockBlock; failed: boolean }) {
+function SourceMockTableView({ table, failed }: { table: SourceMockTable; failed: boolean }) {
+  const cell: React.CSSProperties = { border: '1px solid #d1d5db', padding: '3px 8px', fontSize: 11, textAlign: 'right' };
   return (
-    <div dir="rtl" style={{ padding: '8px 12px 2px', display: 'flex', flexDirection: 'column', gap: 4 }}>
-      {block.rows.map(([label, value]) => (
-        <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, lineHeight: 1.7 }}>
-          <span style={{ color: '#6b7280', minWidth: 78 }}>{label}:</span>
-          {failed ? (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 8px', borderRadius: 6, border: '1px dashed #d1d5db', color: '#9ca3af', background: '#fff' }}>
-              <SystemIcon name={block.system} size="xs" />לא נמצא מידע
-            </span>
-          ) : (
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 8px', borderRadius: 6, background: '#EEF4FF', color: '#1B3A6B', fontWeight: 600 }}>
-              <SystemIcon name={block.system} size="xs" />{value}
-            </span>
-          )}
-        </div>
-      ))}
+    <div dir="rtl" style={{ padding: '0 12px 8px' }}>
+      {failed ? (
+        <div style={{ fontSize: 11, color: '#374151', lineHeight: 1.7 }}>{NF}</div>
+      ) : (
+        <table style={{ borderCollapse: 'collapse', width: '100%', color: '#374151' }}>
+          <thead><tr>{table.head.map(h => <th key={h} style={{ ...cell, background: '#f3f4f6', fontWeight: 600 }}>{h}</th>)}</tr></thead>
+          <tbody>{table.rows.map((r, i) => <tr key={i}>{r.map((c, j) => <td key={j} style={cell}>{c}</td>)}</tr>)}</tbody>
+        </table>
+      )}
     </div>
   );
 }
+const SOURCE_MOCK_FAILED = new Set(['LineApp']);
+
 
 const HE_ALPHA = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ', 'ק', 'ר', 'ש', 'ת'];
 
@@ -3406,7 +3415,7 @@ export function Edit({ navigate, doc, sourceMock }: EditProps) {
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [sections, setSections] = useState<Section[]>(() => !sourceMock ? MOCK_SECTIONS
     : MOCK_SECTIONS.map(sec => ({ ...sec, title: SOURCE_MOCK_TITLES[sec.id] ?? sec.title,
-        children: sec.children?.map(c => ({ ...c, title: SOURCE_MOCK_TITLES[c.id] ?? c.title })) })));
+        children: sec.children?.map(c => ({ ...c, title: SOURCE_MOCK_TITLES[c.id] ?? c.title, content: SOURCE_MOCK_TEXT[sourceMock][c.id] ?? c.content })) })));
   const [changedSections, setChangedSections] = useState<Set<string>>(new Set());
   const [revertedSections, setRevertedSections] = useState<Set<string>>(new Set());
   const [confirmSaveId, setConfirmSaveId] = useState<string | null>(null);
@@ -3986,13 +3995,7 @@ export function Edit({ navigate, doc, sourceMock }: EditProps) {
                 );
               })}
             </div>
-            {sourceMock === 'partial' ? (
-              <button className="flex items-center gap-1 text-xs font-semibold whitespace-nowrap hover:opacity-70" style={{ color: '#92400E' }}>
-                <RefreshCw className="w-3 h-3" />משיכה חוזרת מ-LineApp
-              </button>
-            ) : (
-              <span className="text-[11px] whitespace-nowrap" style={{ color: '#64748b' }}>נמשך ב-14/12/2026 16:05</span>
-            )}
+            <span className="text-[11px] whitespace-nowrap" style={{ color: '#64748b' }}>נוצר ב-14/12/2026 16:05</span>
           </div>
         </div>
       )}
@@ -4876,10 +4879,6 @@ export function Edit({ navigate, doc, sourceMock }: EditProps) {
                             borderRadius: 12, background: '#f9fafb',
                             border: '1px solid #f1f5f9', overflow: 'hidden',
                           }} className="focus-within:border-gray-300 transition-colors">
-                            {sourceMock && SOURCE_MOCK_BLOCKS[child.id] && (
-                              <SourceMockBlockView block={SOURCE_MOCK_BLOCKS[child.id]}
-                                failed={sourceMock === 'partial' && SOURCE_MOCK_FAILED.has(SOURCE_MOCK_BLOCKS[child.id].system)} />
-                            )}
                             <textarea
                               value={child.content ?? ''}
                               ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
@@ -4896,6 +4895,10 @@ export function Edit({ navigate, doc, sourceMock }: EditProps) {
                               }}
                               className="placeholder-gray-300"
                             />
+                            {sourceMock && SOURCE_MOCK_TABLES[child.id] && (
+                              <SourceMockTableView table={SOURCE_MOCK_TABLES[child.id]}
+                                failed={sourceMock === 'partial' && SOURCE_MOCK_FAILED.has(SOURCE_MOCK_TABLES[child.id].system)} />
+                            )}
                             {(sectionFootnotes[child.id] ?? []).length > 0 && (
                               <div style={{ marginTop: 4, paddingRight: 12, paddingLeft: 12, paddingBottom: 4 }}><div style={{ width: '33%', height: 1, background: '#9ca3af', marginBottom: 6 }} />
                                 {(sectionFootnotes[child.id] ?? []).map((fn, i) => (

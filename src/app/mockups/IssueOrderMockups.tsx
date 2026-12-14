@@ -3,7 +3,7 @@
 import { ReactNode } from 'react';
 import {
   X, ChevronDown, ChevronLeft, Lock, Info, Check, Database, Hash, Calendar as CalendarIcon,
-  Type as TypeIcon, List, Search, AlertTriangle, Plus,
+  Type as TypeIcon, List, Search, AlertTriangle, Plus, Plug, ChevronUp,
 } from 'lucide-react';
 import { DesignPage } from '../pages/DesignPage';
 import { SystemIcon } from '../components/SystemIcon';
@@ -56,7 +56,7 @@ function Shell({ title, children, footer, width = 660 }: { title: string; childr
             <h2 className="text-base font-bold text-gray-900">{title}</h2>
             <span className="p-1.5 rounded-xl text-gray-400"><X className="w-4 h-4" /></span>
           </div>
-          <div className="flex-1 overflow-hidden px-6 py-5 space-y-4">{children}</div>
+          <div className="flex-1 overflow-visible px-6 py-5 space-y-4">{children}</div>
           <div className="flex items-center justify-between px-6 py-4 border-t border-gray-100 flex-shrink-0">{footer}</div>
         </div>
       </div>
@@ -176,8 +176,8 @@ function CreateNormal() {
 /* ── 2. Option A: templates that need a system-only param are blocked in the UI ── */
 const TEMPLATE_OPTS: { name: string; blocked?: boolean }[] = [
   { name: 'תבנית פקודה מבצעית' },
-  { name: 'תבנית פקודת שינוע שבועית', blocked: true },
   { name: 'תבנית הוראת נהלים' },
+  { name: 'תבנית פקודת שינוע שבועית', blocked: true },
   { name: 'תבנית דוח' },
   { name: 'תבנית חוזר' },
 ];
@@ -186,22 +186,22 @@ function OptionBlock() {
     <Shell title="פתיחת מסמך חדש" footer={<Footer disabled />}>
       <IdentityAndDetails template="" templateOpen>
         <div className="absolute bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 z-10" style={{ top: '100%', marginTop: 4, right: 0, left: 0 }} dir="rtl">
-          {TEMPLATE_OPTS.map(o => o.blocked ? (
-            <div key={o.name} className="px-4 py-2.5 bg-gray-50/70">
-              <div className="flex items-center gap-2">
-                <Lock className="w-3.5 h-3.5 text-gray-400" />
-                <span className="text-sm text-gray-400">{o.name}</span>
+          {TEMPLATE_OPTS.map((o, i) => o.blocked ? (
+            <div key={o.name} className="relative flex items-center justify-between px-4 py-2.5 bg-gray-50">
+              <span className="text-sm text-gray-400">{o.name}</span>
+              <Lock className="w-3.5 h-3.5 text-gray-400" />
+              {/* hover tooltip */}
+              <div className="absolute z-20 px-3 py-2 rounded-lg bg-gray-900 text-white text-[11px] leading-relaxed shadow-lg" style={{ right: '100%', top: '50%', transform: 'translateY(-50%)', marginRight: 10, width: 220 }}>
+                תבנית זו זמינה רק ליצירה ממערכת מקור, ולא ניתן לפתוח ממנה מסמך ידנית.
+                <span className="absolute border-4 border-transparent border-l-gray-900" style={{ left: '100%', top: '50%', transform: 'translateY(-50%)' }} />
               </div>
-              <p className="text-[11px] text-gray-500 mt-1 leading-relaxed">
-                מופקת ממערכת מקור בלבד: התבנית דורשת <b className="font-semibold">מספר סידורי שבועי</b> שרק LineApp שולחת.
-              </p>
             </div>
           ) : (
-            <div key={o.name} className="px-4 py-2.5 text-sm text-gray-700">{o.name}</div>
+            <div key={o.name} className={`px-4 py-2.5 text-sm text-gray-700 ${i === 0 ? '' : ''}`}>{o.name}</div>
           ))}
         </div>
       </IdentityAndDetails>
-      <div style={{ height: 220 }} />
+      <div style={{ height: 190 }} />
     </Shell>
   );
 }
@@ -233,24 +233,30 @@ function OptionAllow() {
 }
 
 /* ── 4. Template editor: how a param is set as static / dynamic (system-only comes from the manifest) ── */
-type PDef = { name: string; type: PType; systemOnly?: boolean; mode: 'static' | 'dynamic'; value?: string };
+type PKind = 'regular' | 'dynamic' | 'system';
+type PDef = { name: string; type: PType; kind: PKind; value?: string };
 const LINEAPP_PARAMS: PDef[] = [
-  { name: 'מספר סידורי שבועי', type: 'number', systemOnly: true, mode: 'dynamic' },
-  { name: 'מחסן', type: 'list', mode: 'static', value: 'מחסן ראשי א׳' },
-  { name: 'תאריך משלוח', type: 'date', mode: 'dynamic' },
+  { name: 'מספר סידורי שבועי', type: 'number', kind: 'system' },
+  { name: 'תאריך משלוח', type: 'date', kind: 'dynamic' },
+  { name: 'מחסן', type: 'list', kind: 'regular', value: 'מחסן ראשי א׳' },
+  { name: 'סוג משלוח', type: 'list', kind: 'regular' },
 ];
-function Seg({ mode, locked }: { mode: 'static' | 'dynamic'; locked?: boolean }) {
-  const opt = (k: 'static' | 'dynamic', label: string) => (
-    <span className={`flex-1 text-center py-1 text-[11px] font-medium ${mode === k ? 'bg-[#1B3A6B] text-white' : locked ? 'text-gray-300' : 'text-gray-500'}`}>{label}</span>
+const KIND_LABEL: Record<PKind, string> = { regular: 'רגיל', dynamic: 'דינמי', system: 'רק מערכת' };
+function Seg({ kind }: { kind: PKind }) {
+  return (
+    <div className="flex w-full rounded-lg overflow-hidden border border-gray-200">
+      {(['regular', 'dynamic', 'system'] as PKind[]).map(k => (
+        <span key={k} className={`flex-1 text-center py-1 text-[11px] font-medium whitespace-nowrap ${kind === k ? 'bg-[#1B3A6B] text-white' : 'text-gray-500'}`}>{KIND_LABEL[k]}</span>
+      ))}
+    </div>
   );
-  return <div className={`flex w-full rounded-lg overflow-hidden border ${locked ? 'border-gray-100' : 'border-gray-200'}`}>{opt('static', 'קבוע')}{opt('dynamic', 'דינמי')}</div>;
 }
 function TemplateParams() {
   return (
     <div className="relative">
       <DesignPage navigate={() => {}} onSelectDept={() => {}} />
       <div className="fixed inset-0 z-[9999] flex items-center justify-center" style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}>
-        <div className="bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden" style={{ width: 900 }} dir="rtl">
+        <div className="bg-white rounded-3xl shadow-2xl flex flex-col overflow-hidden" style={{ width: 980 }} dir="rtl">
           <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-[#1B3A6B] flex items-center justify-center"><Database className="w-4 h-4 text-white" /></div>
@@ -286,29 +292,26 @@ function TemplateParams() {
                 <span className="flex-1 text-[12px] font-bold text-[#1B3A6B]">הבאת פרטי משלוח</span>
               </div>
               <div className="px-4 py-3 space-y-2">
-                <div className="grid text-[10px] font-semibold text-gray-400 px-1" style={{ gridTemplateColumns: '1fr 120px 1fr' }}>
-                  <span>פרמטר</span><span>אופן מילוי</span><span>ערך</span>
+                <div className="grid text-[10px] font-semibold text-gray-400 px-1" style={{ gridTemplateColumns: '1fr 190px 1fr' }}>
+                  <span>פרמטר</span><span>סוג</span><span>ערך</span>
                 </div>
                 {LINEAPP_PARAMS.map(p => (
-                  <div key={p.name} className={`grid items-center gap-2 px-2 py-2 rounded-xl border ${p.systemOnly ? 'border-amber-200 bg-amber-50/40' : 'border-gray-100'}`} style={{ gridTemplateColumns: '1fr 120px 1fr' }}>
+                  <div key={p.name} className="grid items-center gap-2 px-2 py-2 rounded-xl border border-gray-100" style={{ gridTemplateColumns: '1fr 190px 1fr' }}>
                     <div className="flex items-center gap-1.5 min-w-0">
                       <TypeBadge t={p.type} />
-                      <div className="min-w-0">
-                        <div className="text-[12px] font-semibold text-gray-800 truncate">{p.name}</div>
-                        {p.systemOnly && <div className="flex items-center gap-1 text-[10px] text-amber-700"><Lock className="w-2.5 h-2.5" />נשלח ע״י LineApp בלבד</div>}
-                      </div>
+                      <span className="text-[12px] font-semibold text-gray-800 truncate">{p.name}</span>
                     </div>
-                    <Seg mode={p.mode} locked={p.systemOnly} />
+                    <Seg kind={p.kind} />
                     <div>
-                      {p.mode === 'static'
-                        ? <div className="flex items-center justify-between px-3 py-1.5 text-[11px] rounded-lg border border-gray-200"><ChevronDown className="w-3 h-3 text-gray-400" /><span className="flex-1 text-right text-gray-700">{p.value}</span></div>
-                        : <span className="text-[11px] text-gray-400">{p.systemOnly ? 'יתקבל מהמערכת בזמן ההפקה' : 'ימולא בהפקת הפקודה'}</span>}
+                      {p.kind === 'regular'
+                        ? <div className="flex items-center justify-between px-3 py-1.5 text-[11px] rounded-lg border border-gray-200"><span className={`flex-1 text-right ${p.value ? 'text-gray-700' : 'text-gray-300'}`}>{p.value ?? 'ברירת מחדל (לא חובה)'}</span><ChevronDown className="w-3 h-3 text-gray-400" /></div>
+                        : <span className="text-[11px] text-gray-400">{p.kind === 'system' ? 'רק בבקשת API מהמערכת' : 'חובה ביצירת המסמך'}</span>}
                     </div>
                   </div>
                 ))}
                 <div className="flex items-start gap-1.5 text-[11px] text-gray-500 pt-1 px-1 leading-relaxed">
                   <Info className="w-3.5 h-3.5 flex-shrink-0 mt-0.5" />
-                  <span>אילו פרמטרים קיימים, מה הסוג שלהם ומי יכול לשלוח אותם מוגדר במניפסט של המערכת. בתבנית בוחרים רק אם הערך קבוע או דינמי.</span>
+                  <span><b className="font-semibold text-gray-600">רגיל</b>: לא חובה, ממלא המשתמש או המערכת. <b className="font-semibold text-gray-600">דינמי</b>: חובה ביצירה, ממלא המשתמש או המערכת. <b className="font-semibold text-gray-600">רק מערכת</b>: חובה, ונשלח רק בבקשה ל-API של Chief, ולכן התבנית לא זמינה ליצירה ידנית.</span>
                 </div>
               </div>
               <div className="flex items-center gap-2 py-3 px-4 border-t border-gray-50">
@@ -344,7 +347,79 @@ function TemplateParams() {
   );
 }
 
+/* ── Many params: required (dynamic) first, regular ones folded ── */
+type MP = { sys: string; label: string; type: PType; value?: string; placeholder?: string };
+const REQUIRED: MP[] = [
+  { sys: 'UniTree', label: 'יחידה', type: 'list', value: 'יחידה 202' },
+  { sys: 'Ganttit', label: 'שם הפעולה', type: 'list', placeholder: 'בחר פעולה' },
+  { sys: 'LineApp', label: 'תאריך משלוח', type: 'date', placeholder: 'בחר תאריך' },
+];
+const OPTIONAL: MP[] = [
+  { sys: 'UniTree', label: 'תת-יחידה', type: 'list', placeholder: 'כל היחידה' },
+  { sys: 'UniTree', label: 'סוג כוח אדם', type: 'list', value: 'סדיר' },
+  { sys: 'Ganttit', label: 'טווח תאריכים', type: 'date', value: '7 הימים הקרובים' },
+  { sys: 'Ganttit', label: 'איזור', type: 'list', placeholder: 'כל האיזורים' },
+  { sys: 'LineApp', label: 'מחסן', type: 'list', value: 'מחסן ראשי א׳' },
+  { sys: 'LineApp', label: 'סוג משלוח', type: 'list', placeholder: 'הכל' },
+  { sys: 'LineApp', label: 'עדיפות', type: 'list', placeholder: 'הכל' },
+];
+function MPRow({ p, required }: { p: MP; required?: boolean }) {
+  return (
+    <div className="grid items-center gap-3" style={{ gridTemplateColumns: '190px 1fr' }}>
+      <div className="flex items-center gap-1.5 min-w-0">
+        <SystemIcon name={p.sys} size="xs" />
+        <span className="text-[13px] text-gray-700 truncate">{p.label}</span>
+        {required && <span className="text-red-500 text-[13px]">*</span>}
+      </div>
+      <FakeSelect value={p.value} placeholder={p.placeholder} />
+    </div>
+  );
+}
+function CreateMany({ open }: { open?: boolean }) {
+  const groups = ['UniTree', 'Ganttit', 'LineApp'];
+  return (
+    <Shell title="פתיחת מסמך חדש" footer={<Footer disabled note={<span className="text-[12px] text-gray-500">חסרים 2 שדות חובה</span>} />}>
+      {!open && <IdentityAndDetails template="תבנית פקודה מבצעית משולבת" docName="פקודה מבצעית — שבוע 51" />}
+      {!open && <FSep />}
+      <div className="flex items-baseline justify-between mb-3">
+        <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">נתונים ממערכות מקור</p>
+        <span className="text-[11px] text-gray-400">3 חובה · 7 נוספים</span>
+      </div>
+      <div className="space-y-2.5">
+        {REQUIRED.map(p => <MPRow key={p.label} p={p} required />)}
+      </div>
+      <div className="rounded-2xl border border-gray-100 overflow-hidden mt-3">
+        <div className="flex items-center justify-between px-4 py-2.5 bg-gray-50/80">
+          <span className="text-[13px] font-semibold text-gray-700">פרמטרים נוספים (7)</span>
+          <span className="flex items-center gap-2 text-[11px] text-gray-400">
+            {!open && 'לא חובה, ברירות המחדל של התבנית יחולו'}
+            {open ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
+          </span>
+        </div>
+        {open && (
+          <div className="px-4 py-3 space-y-4">
+            {groups.map(g => (
+              <div key={g}>
+                <div className="flex items-center gap-2 mb-2">
+                  <SystemIcon name={g} size="sm" />
+                  <span className="text-[12px] font-bold text-[#1B3A6B]">{g}</span>
+                  <span className="flex-1 h-px bg-gray-100" />
+                </div>
+                <div className="space-y-2">
+                  {OPTIONAL.filter(p => p.sys === g).map(p => <MPRow key={p.label} p={p} />)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Shell>
+  );
+}
+
 export function IssueOrderMockup({ screen }: { screen: string }) {
+  if (screen === 'many') return <CreateMany />;
+  if (screen === 'many-open') return <CreateMany open />;
   if (screen === 'template') return <TemplateParams />;
   if (screen === 'create') return <CreateNormal />;
   if (screen === 'block') return <OptionBlock />;
