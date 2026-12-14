@@ -15,7 +15,7 @@ import {
   FolderPlus, FileInput, Lightbulb, Check,
   Search, SlidersHorizontal, ArrowRight, ArrowUp, ArrowDown, ArrowLeft,
   TableCellsMerge, TableCellsSplit, SplitSquareVertical, SplitSquareHorizontal, Settings, Settings2,
-  Clock, CheckCircle2, AlertCircle, AlertTriangle, PenLine, Minus, GripHorizontal, Copy, MessageSquareOff, Loader2, RefreshCw,
+  Clock, CheckCircle2, AlertCircle, AlertTriangle, PenLine, Minus, GripHorizontal, Copy, MessageSquareOff, Loader2, RefreshCw, Database,
   CalendarDays,
 } from 'lucide-react';
 import type { EditDocInfo } from '../../App';
@@ -1693,6 +1693,42 @@ function DocToolbar() {
 interface EditProps {
   navigate: (path: string) => void;
   doc?: EditDocInfo | null;
+  /** Design mockup of an order issued from source systems ("הפק פקודה"): all data arrived, or one system was down. */
+  sourceMock?: 'ok' | 'partial';
+}
+
+/* ── "הפק פקודה" mockup data: which source system fills which section ── */
+const SOURCE_MOCK_TITLES: Record<string, string> = {
+  's1': 'כללי', 's1-1': 'היחידה המבצעת', 's1-2': 'פרטי המשלוח',
+  's2': 'לוח זמנים', 's2-1': 'פעולות בשבוע הקרוב',
+};
+type SourceMockBlock = { system: string; action: string; rows: [string, string][] };
+const SOURCE_MOCK_BLOCKS: Record<string, SourceMockBlock> = {
+  's1-1': { system: 'UniTree', action: 'הבאת יחידת אב', rows: [['שם היחידה', 'יחידה 202'], ['מפקד היחידה', 'סא״ל דנה לוי'], ['מספר חיילים', '412']] },
+  's1-2': { system: 'LineApp', action: 'הבאת פרטי משלוח', rows: [['מספר משלוח', '2026-51-004'], ['יעד המשלוח', 'מחסן שדה 2'], ['רשימת פריטים', '14 פריטים']] },
+  's2-1': { system: 'Ganttit', action: 'הבאת פרטי פעולה', rows: [['שם הפעולה', 'מבצע שחר'], ['תאריך הפעולה', '18/12/2026'], ['איזור הפעולה', 'צפון']] },
+};
+const SOURCE_MOCK_FAILED = new Set(['LineApp']);
+
+function SourceMockBlockView({ block, failed }: { block: SourceMockBlock; failed: boolean }) {
+  return (
+    <div dir="rtl" style={{ padding: '8px 12px 2px', display: 'flex', flexDirection: 'column', gap: 4 }}>
+      {block.rows.map(([label, value]) => (
+        <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, lineHeight: 1.7 }}>
+          <span style={{ color: '#6b7280', minWidth: 78 }}>{label}:</span>
+          {failed ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 8px', borderRadius: 6, border: '1px dashed #d1d5db', color: '#9ca3af', background: '#fff' }}>
+              <SystemIcon name={block.system} size="xs" />לא נמצא מידע
+            </span>
+          ) : (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, padding: '0 8px', borderRadius: 6, background: '#EEF4FF', color: '#1B3A6B', fontWeight: 600 }}>
+              <SystemIcon name={block.system} size="xs" />{value}
+            </span>
+          )}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 const HE_ALPHA = ['א', 'ב', 'ג', 'ד', 'ה', 'ו', 'ז', 'ח', 'ט', 'י', 'כ', 'ל', 'מ', 'נ', 'ס', 'ע', 'פ', 'צ', 'ק', 'ר', 'ש', 'ת'];
@@ -3304,7 +3340,7 @@ export function ShareDocModal({ docName, onClose, onSend, title }: { docName: st
   );
 }
 
-export function Edit({ navigate, doc }: EditProps) {
+export function Edit({ navigate, doc, sourceMock }: EditProps) {
   const [docStatus, setDocStatus] = useState(doc?.status ?? 'בסבב אישורים');
   const isReadOnly = ['מבצעית', 'נצורה', 'הסתיימה', 'התבטלה', 'בסבב אישורים', 'ממתין להפצה'].includes(docStatus);
   const isDistributedDoc = ['מבצעית', 'נצורה', 'הסתיימה', 'התבטלה'].includes(docStatus);
@@ -3368,7 +3404,9 @@ export function Edit({ navigate, doc }: EditProps) {
   const [instructionsDraft, setInstructionsDraft] = useState('');
   const [addMenu, setAddMenu] = useState<{ x: number; y: number } | null>(null);
   const [restoreOpen, setRestoreOpen] = useState(false);
-  const [sections, setSections] = useState<Section[]>(MOCK_SECTIONS);
+  const [sections, setSections] = useState<Section[]>(() => !sourceMock ? MOCK_SECTIONS
+    : MOCK_SECTIONS.map(sec => ({ ...sec, title: SOURCE_MOCK_TITLES[sec.id] ?? sec.title,
+        children: sec.children?.map(c => ({ ...c, title: SOURCE_MOCK_TITLES[c.id] ?? c.title })) })));
   const [changedSections, setChangedSections] = useState<Set<string>>(new Set());
   const [revertedSections, setRevertedSections] = useState<Set<string>>(new Set());
   const [confirmSaveId, setConfirmSaveId] = useState<string | null>(null);
@@ -3693,7 +3731,7 @@ export function Edit({ navigate, doc }: EditProps) {
   const [hideDeleted, setHideDeleted] = useState(false);
   const [showHighlight, setShowHighlight] = useState(false);
   const comparisonTotal = 3;
-  const SECTIONS_WITH_SOURCE = new Set(['s1-1', 's2-1', 's3-1']);
+  const SECTIONS_WITH_SOURCE = new Set(['s1-1', 's2-1', 's3-1', ...(sourceMock ? ['s1-2'] : [])]);
   const [expandedTopics, setExpandedTopics] = useState<Set<string>>(new Set());
   const toggleTopic = (id: string) => setExpandedTopics(prev => {
     const next = new Set(prev);
@@ -3926,8 +3964,41 @@ export function Edit({ navigate, doc }: EditProps) {
         </div>
       </div>
 
+      {/* Source systems banner ("הפק פקודה" mockup) */}
+      {sourceMock && (
+        <div className="w-full flex-shrink-0 flex justify-center" style={{ paddingRight: 256, paddingTop: 2, paddingBottom: 6 }}>
+          <div dir="rtl" className="flex items-center gap-3 rounded-xl px-4 py-2"
+            style={{ width: '230mm', background: sourceMock === 'partial' ? '#FFFBEB' : '#F3F6FB', border: `1px solid ${sourceMock === 'partial' ? '#FDE68A' : '#E1E8F3'}` }}>
+            {sourceMock === 'partial'
+              ? <AlertTriangle className="w-4 h-4 flex-shrink-0" style={{ color: '#B45309' }} />
+              : <Database className="w-4 h-4 flex-shrink-0" style={{ color: '#1B3A6B' }} />}
+            <span className="text-xs font-semibold whitespace-nowrap" style={{ color: sourceMock === 'partial' ? '#92400E' : '#1B3A6B' }}>
+              {sourceMock === 'partial' ? 'נוצר ממערכות מקור, חלק מהמידע חסר' : 'נוצר ממערכות מקור'}
+            </span>
+            <div className="flex items-center gap-1.5 flex-1 min-w-0">
+              {['UniTree', 'Ganttit', 'LineApp'].map(name => {
+                const failed = sourceMock === 'partial' && SOURCE_MOCK_FAILED.has(name);
+                return (
+                  <span key={name} className="inline-flex items-center gap-1 rounded-full pl-2 pr-1 py-0.5 text-[11px] font-medium"
+                    style={failed ? { background: '#fff', border: '1px dashed #F59E0B', color: '#92400E' } : { background: '#fff', border: '1px solid #E1E8F3', color: '#1B3A6B' }}>
+                    <SystemIcon name={name} size="xs" />{name}{failed && <span className="font-normal">· לא זמינה</span>}
+                  </span>
+                );
+              })}
+            </div>
+            {sourceMock === 'partial' ? (
+              <button className="flex items-center gap-1 text-xs font-semibold whitespace-nowrap hover:opacity-70" style={{ color: '#92400E' }}>
+                <RefreshCw className="w-3 h-3" />משיכה חוזרת מ-LineApp
+              </button>
+            ) : (
+              <span className="text-[11px] whitespace-nowrap" style={{ color: '#64748b' }}>נמשך ב-14/12/2026 16:05</span>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Source systems notice */}
-      {!isReadOnly && (
+      {!isReadOnly && !sourceMock && (
         <div className="w-full flex-shrink-0 flex justify-center"
           style={{ paddingRight: 256, paddingTop: 3, paddingBottom: 3 }}>
           <div dir="rtl" className="flex items-center justify-center gap-2"
@@ -4805,6 +4876,10 @@ export function Edit({ navigate, doc }: EditProps) {
                             borderRadius: 12, background: '#f9fafb',
                             border: '1px solid #f1f5f9', overflow: 'hidden',
                           }} className="focus-within:border-gray-300 transition-colors">
+                            {sourceMock && SOURCE_MOCK_BLOCKS[child.id] && (
+                              <SourceMockBlockView block={SOURCE_MOCK_BLOCKS[child.id]}
+                                failed={sourceMock === 'partial' && SOURCE_MOCK_FAILED.has(SOURCE_MOCK_BLOCKS[child.id].system)} />
+                            )}
                             <textarea
                               value={child.content ?? ''}
                               ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}

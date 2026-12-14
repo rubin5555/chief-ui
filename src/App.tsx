@@ -4,6 +4,7 @@ import { PersonalPage } from './app/pages/PersonalPage';
 import { Catalog } from './app/pages/Catalog';
 import { Edit } from './app/pages/Edit';
 import { WhatsNewHost } from './app/whatsNew/WhatsNewHost';
+import { IssueOrderMockup } from './app/mockups/IssueOrderMockups';
 
 export interface EditDocInfo {
   id: string; name: string; status: string; orderNum: string;
@@ -67,6 +68,11 @@ function App() {
   );
 
   function renderScreen() {
+  const mock = new URLSearchParams(window.location.search).get('mock');
+  if (mock?.startsWith('io-order')) {
+    return <Edit navigate={navigate} doc={{ id: 'io', name: 'פקודת שינוע — שבוע 51', status: 'טיוטה פנימית', orderNum: '051' }} sourceMock={mock === 'io-order-partial' ? 'partial' : 'ok'} />;
+  }
+  if (mock?.startsWith('io-')) return <IssueOrderMockup screen={mock.slice(3)} />;
   if (currentPath === '/personal') {
     return <PersonalPage navigate={navigate} />;
   }
