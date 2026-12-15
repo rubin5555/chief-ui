@@ -1,6 +1,6 @@
 import { ChevronLeft, Folder, FileText, BookOpen, ArrowRight, FolderPlus, Pencil, FolderOpen, Trash2, X } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
-import { PersonalCard, getPersonalCardVariant } from './PersonalCard';
+import { PersonalCard, PersonalChip, getPersonalCardVariant } from './PersonalCard';
 
 interface RightSidebarProps {
   onSelectDepartment?: (dept: string) => void;
@@ -385,6 +385,7 @@ export function RightSidebar({ onSelectDepartment, selectedDepartment, onSelectF
           style={{ direction: 'ltr', overflow: 'hidden' }}>
           <div className="overflow-y-auto h-full flex flex-col gap-4 px-4 py-5 [&::-webkit-scrollbar]:w-[3px] [&::-webkit-scrollbar-track]:bg-transparent [&::-webkit-scrollbar-thumb]:bg-gray-300 [&::-webkit-scrollbar-thumb]:rounded-full"
             style={{ direction: 'rtl' }}>
+          {personalVariant && onOpenPersonal && <PersonalChip onOpen={onOpenPersonal} />}
           <button onClick={() => { exitFolderView(); if (folderDept === 'כל המסמכים' || isGuideFolderView) onSelectFolder?.(folderDept!, null, null); setSelectedFolderId(null); setSelectedFolderSub(null); }}
             className="flex items-center gap-1.5 text-xs text-gray-400 hover:text-[#1B3A6B] transition-colors w-fit">
             <ArrowRight className="w-3.5 h-3.5" />

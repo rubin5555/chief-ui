@@ -34,7 +34,7 @@ function PdfIcon() {
 }
 import React, { useState, useRef, useEffect } from 'react';
 import { DocPermissionsModal } from './DocPermissionsModal';
-import { getPersonalCardVariant } from './PersonalCard';
+import { getPersonalCardVariant, getDocPlacement, PersonalBarButton } from './PersonalCard';
 export { DocPermissionsModal };
 
 interface DocHeaderInfo {
@@ -344,6 +344,9 @@ export function TopNavbar({ showBackArrow = false, isPersonalAreaActive = false,
             </button>
 
             {/* When the personal area lives in the sidebar, the top-bar icon shows only on the personal page itself */}
+            {getPersonalCardVariant() && !isPersonalAreaActive && showDocActions && getDocPlacement() === 'bar' && (
+              <PersonalBarButton onOpen={() => navigate('/personal')} />
+            )}
             {(!getPersonalCardVariant() || isPersonalAreaActive) && (
             <button
               onClick={() => { navigate('/personal'); setActiveIcon('user'); }}

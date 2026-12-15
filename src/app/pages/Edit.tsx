@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { TopNavbar } from '../components/TopNavbar';
+import { PersonalChip, getPersonalCardVariant, getDocPlacement } from '../components/PersonalCard';
 import {
   ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Plus, RotateCcw, XCircle,
   Undo2, Redo2,
@@ -4027,6 +4028,10 @@ export function Edit({ navigate, doc }: EditProps) {
 
         {/* Right sidebar */}
         <aside className="w-64 flex-shrink-0 flex flex-col overflow-visible z-10 relative px-4 py-5 before:content-[''] before:absolute before:left-0 before:top-6 before:bottom-6 before:w-[1px] before:bg-[#E5E5E5]">
+
+          {getPersonalCardVariant() && getDocPlacement() === 'side' && (
+            <div className="mb-5" dir="rtl"><PersonalChip onOpen={() => navigate('/personal')} /></div>
+          )}
 
           {/* Status header */}
           <div className="mb-4" dir="rtl">

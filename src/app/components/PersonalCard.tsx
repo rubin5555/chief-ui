@@ -160,3 +160,44 @@ export function PersonalCard({ variant, onOpen }: { variant: PersonalCardVariant
     </button>
   );
 }
+
+/*
+ * Inside a document the sidebar holds the document outline, so the personal area
+ * needs another home there. ?pd=bar (default) puts an avatar button in the top bar;
+ * ?pd=side puts a compact row at the top of the document sidebar.
+ */
+export type DocPlacement = 'bar' | 'side';
+const DOC_KEY = 'chief-pa-doc';
+export function getDocPlacement(): DocPlacement {
+  const fromUrl = new URLSearchParams(window.location.search).get('pd');
+  try {
+    if (fromUrl === 'bar' || fromUrl === 'side') sessionStorage.setItem(DOC_KEY, fromUrl);
+    return sessionStorage.getItem(DOC_KEY) === 'side' ? 'side' : 'bar';
+  } catch {
+    return fromUrl === 'side' ? 'side' : 'bar';
+  }
+}
+getDocPlacement();
+
+/* Compact row: for sidebars that are busy with something else (folders, document outline) */
+export function PersonalChip({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button onClick={onOpen}
+      className="w-full flex items-center gap-2.5 pr-1 pl-3 py-1 rounded-full bg-white border border-[#E5E7EB] hover:border-[#1B3A6B]/40 transition-all text-right group">
+      <Avatar size={28} />
+      <span className="flex-1 min-w-0 text-[13px] font-semibold text-gray-800 truncate">{USER.name}</span>
+      <ChevronLeft className="w-3.5 h-3.5 text-gray-300 group-hover:text-[#1B3A6B] transition-colors flex-shrink-0" />
+    </button>
+  );
+}
+
+/* Avatar in the top bar, with the name next to it so it reads as "me", not as one more icon */
+export function PersonalBarButton({ onOpen }: { onOpen: () => void }) {
+  return (
+    <button onClick={onOpen} title="אזור אישי"
+      className="flex items-center gap-2 pr-3 pl-1 py-1 rounded-full bg-white border border-[#E5E7EB] hover:border-[#1B3A6B]/40 transition-all">
+      <span className="text-[13px] font-semibold text-gray-800 whitespace-nowrap">{USER.name}</span>
+      <Avatar size={28} />
+    </button>
+  );
+}
