@@ -2546,6 +2546,7 @@ export function Catalog({ navigate, initialDept, onEditDoc }: CatalogProps) {
             else { setSelectedFolder(folder); setSelectedFolderSub(sub ?? null); }
           }}
           onOpenCommandPage={org => onEditDoc?.({ id: org, name: org, status: 'מבצעית', orderNum: '001' })}
+          onOpenPersonal={() => navigate('/personal')}
         />
         {showTrash ? (
           <TrashCatalog onBack={() => setShowTrash(false)} />

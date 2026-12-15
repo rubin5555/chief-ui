@@ -24,7 +24,7 @@ export function DesignPage({ navigate, onSelectDept, onOpenCommandPage, onOpenDo
     }} dir="rtl">
       <TopNavbar showBackArrow={false} isPersonalAreaActive={false} navigate={navigate} />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        <RightSidebar onSelectDepartment={onSelectDept} onOpenCommandPage={onOpenCommandPage} />
+        <RightSidebar onSelectDepartment={onSelectDept} onOpenCommandPage={onOpenCommandPage} onOpenPersonal={() => navigate('/personal')} />
         <MainContent onOpenDoc={onOpenDoc} onNewDoc={() => setShowNewDoc(true)} />
       </div>
       {showNewDoc && <NewDocModal onClose={() => setShowNewDoc(false)} />}

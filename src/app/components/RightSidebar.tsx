@@ -1,11 +1,13 @@
 import { ChevronLeft, Folder, FileText, BookOpen, ArrowRight, FolderPlus, Pencil, FolderOpen, Trash2, X } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
+import { PersonalCard, getPersonalCardVariant } from './PersonalCard';
 
 interface RightSidebarProps {
   onSelectDepartment?: (dept: string) => void;
   selectedDepartment?: string | null;
   onSelectFolder?: (dept: string, folder: string | null, sub?: string | null) => void;
   onOpenCommandPage?: (org: string) => void;
+  onOpenPersonal?: () => void;
 }
 
 interface FolderNode {
@@ -267,7 +269,8 @@ function FolderCard({ node, onRename, onDeleteRequest, onAddSub, onToggleSubs, i
   );
 }
 
-export function RightSidebar({ onSelectDepartment, selectedDepartment, onSelectFolder, onOpenCommandPage }: RightSidebarProps) {
+export function RightSidebar({ onSelectDepartment, selectedDepartment, onSelectFolder, onOpenCommandPage, onOpenPersonal }: RightSidebarProps) {
+  const personalVariant = getPersonalCardVariant();
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
   const [activeSection,   setActiveSection]   = useState<string | null>(null);
   const [activeSubItem,   setActiveSubItem]   = useState<string | null>(null);
@@ -493,6 +496,11 @@ export function RightSidebar({ onSelectDepartment, selectedDepartment, onSelectF
     <aside
       className="w-64 flex-shrink-0 overflow-y-auto z-10 relative px-4 py-6 before:content-[''] before:absolute before:left-0 before:top-6 before:bottom-6 before:w-[1px] before:bg-[#E5E5E5]"
       dir="rtl">
+      {personalVariant && onOpenPersonal && (
+        <div className="mb-5">
+          <PersonalCard variant={personalVariant} onOpen={onOpenPersonal} />
+        </div>
+      )}
       <div className="space-y-1">
 
         {/* הסביבה שלי */}
