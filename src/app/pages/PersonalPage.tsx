@@ -16,6 +16,18 @@ const DEMO_MODES: Array<{ id: DemoMode; label: string }> = [
   ...NO_PERM_SCENARIOS,
 ];
 const STORAGE_KEY = 'chief-perm-mode';
+// Demo-only: whether the user has the "מפתח מערכת" permission. ?dev=1 presets it.
+const DEV_KEY = 'chief-dev-mode';
+
+function readDevMode(): boolean {
+  const dev = new URLSearchParams(window.location.search).get('dev');
+  try {
+    if (dev === '1' || dev === '0') sessionStorage.setItem(DEV_KEY, dev);
+    return sessionStorage.getItem(DEV_KEY) === '1';
+  } catch {
+    return dev === '1';
+  }
+}
 
 function readDemoMode(): DemoMode {
   const params = new URLSearchParams(window.location.search);
@@ -34,9 +46,17 @@ function readDemoMode(): DemoMode {
 
 // Capture the URL params as soon as the app loads, before in-app navigation drops them.
 readDemoMode();
+readDevMode();
 
 export function PersonalPage({ navigate }: PersonalPageProps) {
   const [mode, setMode] = useState<DemoMode>(readDemoMode);
+  const [isDev, setIsDev] = useState<boolean>(readDevMode);
+  const toggleDev = () => {
+    setIsDev(v => {
+      try { sessionStorage.setItem(DEV_KEY, v ? '0' : '1'); } catch { /* ignore */ }
+      return !v;
+    });
+  };
   const pickMode = (m: DemoMode) => {
     setMode(m);
     try { sessionStorage.setItem(STORAGE_KEY, m); } catch { /* ignore */ }
@@ -52,7 +72,7 @@ export function PersonalPage({ navigate }: PersonalPageProps) {
     }} dir="rtl">
       <TopNavbar showBackArrow={true} isPersonalAreaActive={true} navigate={navigate} />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        <PersonalArea hasPermissions={mode === 'all'} noPermScenario={mode === 'all' ? 'has-env' : mode} />
+        <PersonalArea hasPermissions={mode === 'all'} noPermScenario={mode === 'all' ? 'has-env' : mode} isDeveloper={isDev} />
       </div>
 
       {/* Demo-only switcher, always visible */}
@@ -64,6 +84,11 @@ export function PersonalPage({ navigate }: PersonalPageProps) {
             {label}
           </button>
         ))}
+        <span className="w-px h-4 bg-gray-200 mx-1" aria-hidden="true" />
+        <button data-demo="מצב-מפתח" onClick={toggleDev} aria-pressed={isDev}
+          className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${isDev ? 'bg-violet-600 text-white' : 'text-gray-600 hover:bg-gray-100'}`}>
+          מפתח
+        </button>
       </div>
     </div>
   );

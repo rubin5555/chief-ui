@@ -6,6 +6,7 @@ import { DatePicker } from './DatePicker';
 import { DateTimePicker } from './DateTimePicker';
 import { SystemIcon } from './SystemIcon';
 import { NoPermissionsState, type NoPermScenario } from './NoPermissionsState';
+import { WhatsNewAdminDialog } from '../whatsNew/WhatsNewAdminDialog';
 import { TableDesignModal, fieldShapeOf, fieldTypeOf, FIELD_TYPE_LABELS, type FieldDataType, type FieldDesign } from './TableDesignModal';
 
 // Type badge (icon + colour) for source-field chips
@@ -1636,7 +1637,8 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
   );
 }
 
-export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env' }: { hasPermissions?: boolean; noPermScenario?: NoPermScenario } = {}) {
+export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env', isDeveloper = false }: { hasPermissions?: boolean; noPermScenario?: NoPermScenario; isDeveloper?: boolean } = {}) {
+  const [showWhatsNewAdmin, setShowWhatsNewAdmin] = useState(false);
   const [activeCard, setActiveCard] = useState<'templates' | 'signatures' | 'lists'>('templates');
   const [activeSubTab, setActiveSubTab] = useState<'my-templates' | 'deleted'>('my-templates');
   const [deletedTemplates, setDeletedTemplates] = useState([{ id: 'del-1', name: 'תבנית ישנה שנמחקה' }]);
@@ -2042,6 +2044,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                     { Icon: CheckCircle, label: 'מאשר פקודות' },
                     { Icon: Share2, label: 'משתף פקודות' },
                     { Icon: Search, label: 'מתחקר' },
+                    ...(isDeveloper ? [{ Icon: Sparkles, label: 'מפתח מערכת' }] : []),
                   ].map(({ Icon, label }) => (
                     <div key={label} className="flex items-center gap-2 text-right">
                       <Icon className="w-4 h-4 text-[#1B3A6B] flex-shrink-0" />
@@ -2080,6 +2083,25 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                   שלח בקשה
                 </button>
               </div>
+
+              {/* Developers only: manage announcements ("What's new" and system messages) */}
+              {isDeveloper && (
+                <div className="mt-4 rounded-2xl border border-[#C9D5E8] bg-white p-3.5 flex flex-col gap-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <div className="w-8 h-8 rounded-xl bg-[#1B3A6B] flex items-center justify-center flex-shrink-0">
+                      <Sparkles className="w-4 h-4 text-white" />
+                    </div>
+                    <div className="flex-1 text-right min-w-0">
+                      <p className="text-xs font-bold text-gray-900">מה חדש והודעות מערכת</p>
+                      <p className="text-[11px] text-gray-500 mt-0.5">פרסום ותזמון הודעות לכל המשתמשים</p>
+                    </div>
+                    <span className="text-[10px] font-semibold text-violet-700 bg-violet-50 px-2 py-0.5 rounded-full whitespace-nowrap">למפתחים</span>
+                  </div>
+                  <button onClick={() => setShowWhatsNewAdmin(true)} className="h-9 rounded-lg text-xs font-semibold text-white transition-colors hover:opacity-90" style={{ background: '#1B3A6B' }}>
+                    עריכה
+                  </button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -2526,6 +2548,8 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
           </div>
         </div>
       )}
+
+      {showWhatsNewAdmin && <WhatsNewAdminDialog onClose={() => setShowWhatsNewAdmin(false)} />}
 
       {/* Environment Request Modal */}
       {showEnvRequestModal && (
