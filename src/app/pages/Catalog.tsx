@@ -18,6 +18,8 @@ const DEPARTMENTS = ['משאבי אנוש', 'כספים', 'טכנולוגיה', 
 interface CatalogProps {
   navigate: (path: string) => void;
   initialDept?: string | null;
+  /** Pre-fills the catalog search (used by the home screen search) */
+  initialSearch?: string;
   onEditDoc?: (doc: { id: string; name: string; status: string; orderNum: string }) => void;
 }
 
@@ -1960,8 +1962,8 @@ function TrashCatalog({ onBack }: { onBack: () => void }) {
 }
 
 /* ── Main catalog view ── */
-function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, folderFilter, subFilter, envFolderFilter, envDeptFilter }: { department: string; tab: Tab; setTab: (t: Tab) => void; onEditDoc?: (doc: { id: string; name: string; status: string; orderNum: string }) => void; onOpenTrash?: () => void; folderFilter?: string | null; subFilter?: string | null; envFolderFilter?: string | null; envDeptFilter?: string | null }) {
-  const [search, setSearch] = useState('');
+function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, folderFilter, subFilter, envFolderFilter, envDeptFilter, initialSearch = '' }: { initialSearch?: string; department: string; tab: Tab; setTab: (t: Tab) => void; onEditDoc?: (doc: { id: string; name: string; status: string; orderNum: string }) => void; onOpenTrash?: () => void; folderFilter?: string | null; subFilter?: string | null; envFolderFilter?: string | null; envDeptFilter?: string | null }) {
+  const [search, setSearch] = useState(initialSearch);
   const [templateFilter, setTemplateFilter] = useState<string[]>([]);
   const [statusFilter,   setStatusFilter]   = useState<string[]>([]);
   const [deptFilter,     setDeptFilter]     = useState<string[]>([]);
@@ -1999,7 +2001,11 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
     });
   };
 
+  // Reset when the tab or department actually changes (not on mount), so a search handed over is kept
+  const prevView = useRef({ tab, department });
   useEffect(() => {
+    if (prevView.current.tab === tab && prevView.current.department === department) return;
+    prevView.current = { tab, department };
     setPage(1); setSearch('');
     setTemplateFilter([]); setStatusFilter([]); setDeptFilter([]);
     setOrgFilter([]); setDateFrom(''); setDateTo('');
@@ -2521,7 +2527,7 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
 }
 
 /* ── Page shell ── */
-export function Catalog({ navigate, initialDept, onEditDoc }: CatalogProps) {
+export function Catalog({ navigate, initialDept, initialSearch = '', onEditDoc }: CatalogProps) {
   const [selectedDept,      setSelectedDept]      = useState<string | null>(initialDept ?? null);
   const [activeTab,         setActiveTab]         = useState<Tab>('distributed');
   const [showTrash,         setShowTrash]         = useState(false);
@@ -2550,7 +2556,7 @@ export function Catalog({ navigate, initialDept, onEditDoc }: CatalogProps) {
         {showTrash ? (
           <TrashCatalog onBack={() => setShowTrash(false)} />
         ) : selectedDept ? (
-          <DocumentCatalog department={selectedDept} tab={activeTab} setTab={setActiveTab} onEditDoc={onEditDoc} onOpenTrash={() => setShowTrash(true)} folderFilter={selectedFolder} subFilter={selectedFolderSub} envFolderFilter={selectedEnvFolder} envDeptFilter={selectedEnvDept} />
+          <DocumentCatalog initialSearch={selectedDept === initialDept ? initialSearch : ''} department={selectedDept} tab={activeTab} setTab={setActiveTab} onEditDoc={onEditDoc} onOpenTrash={() => setShowTrash(true)} folderFilter={selectedFolder} subFilter={selectedFolderSub} envFolderFilter={selectedEnvFolder} envDeptFilter={selectedEnvDept} />
         ) : (
           <div className="flex-1 flex items-center justify-center">
             <div className="text-center">

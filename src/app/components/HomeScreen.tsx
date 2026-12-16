@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { ChevronDown, ChevronLeft, FilePlus2, FolderPlus, Folder, Send, X } from 'lucide-react';
+import { ChevronDown, ChevronLeft, CircleCheck, FilePlus2, FolderPlus, Folder, Search, Send, X } from 'lucide-react';
 
 /* ── Tokens ──────────────────────────────────────────────────── */
 const NAVY = '#1B3A6B';
@@ -190,15 +190,51 @@ function RowCard({ top, name, sub, faded, onClick }: { top: React.ReactNode; nam
   );
 }
 
+function EmptyState({ title, sub }: { title: string; sub: string }) {
+  return (
+    <div className="flex items-start gap-3" style={{ border: `1px dashed #cfd4db`, borderRadius: 10, padding: '16px 16px' }}>
+      <CircleCheck className="w-5 h-5 flex-shrink-0" style={{ color: '#9aa3ae', marginTop: 1 }} />
+      <div>
+        <p style={{ fontSize: 14, fontWeight: 500, color: INK_2 }}>{title}</p>
+        <p style={{ fontSize: 12, color: INK_3, marginTop: 2 }}>{sub}</p>
+      </div>
+    </div>
+  );
+}
+
+/** Hands the query to the "all documents" catalog, which does the actual search */
+function HomeSearch({ onSearch }: { onSearch?: (q: string) => void }) {
+  const [q, setQ] = useState('');
+  return (
+    <form role="search" onSubmit={e => { e.preventDefault(); if (q.trim()) onSearch?.(q.trim()); }}
+      className="relative" style={{ width: 300 }}>
+      <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 pointer-events-none" style={{ color: INK_3 }} />
+      <input value={q} onChange={e => setQ(e.target.value)} placeholder="חיפוש בכל המסמכים"
+        aria-label="חיפוש בכל המסמכים"
+        className="w-full bg-white text-right text-sm focus:outline-none focus:border-[#1B3A6B] transition-colors"
+        style={{ border: `1px solid ${LINE}`, borderRadius: 6, padding: '9px 36px 9px 12px', fontFamily: 'inherit', color: INK }} dir="rtl" />
+    </form>
+  );
+}
+
 /* ── Home screen ─────────────────────────────────────────────── */
-export function HomeScreen({ onOpenDoc, onNewDoc }: { onOpenDoc?: OpenDoc; onNewDoc?: () => void }) {
+export function HomeScreen({ onOpenDoc, onNewDoc, onSearch, approvals = IN_APPROVAL }: {
+  onOpenDoc?: OpenDoc;
+  onNewDoc?: () => void;
+  onSearch?: (q: string) => void;
+  /** Documents waiting for approval: ones the user sent, and ones waiting on the user if they can approve */
+  approvals?: typeof IN_APPROVAL;
+}) {
   const [showNewFolder, setShowNewFolder] = useState(false);
   return (
     <main className="flex-1 overflow-y-auto flex flex-col justify-center" style={{ padding: '8px 40px 56px' }} dir="rtl">
       <div style={{ width: '100%', maxWidth: 900, margin: '0 auto' }}>
-        <div style={{ marginBottom: 20 }}>
-          <p style={{ fontSize: 14, color: INK_3 }}>{todayLabel()}</p>
-          <h1 style={{ fontSize: 28, fontWeight: 600, color: INK, marginTop: 2 }}>{greeting()}</h1>
+        <div className="flex items-end justify-between gap-6" style={{ marginBottom: 20 }}>
+          <div>
+            <p style={{ fontSize: 14, color: INK_3 }}>{todayLabel()}</p>
+            <h1 style={{ fontSize: 28, fontWeight: 600, color: INK, marginTop: 2 }}>{greeting()}</h1>
+          </div>
+          <HomeSearch onSearch={onSearch} />
         </div>
 
         <StatusLabel s="work" count={IN_WORK.length} />
@@ -209,9 +245,11 @@ export function HomeScreen({ onOpenDoc, onNewDoc }: { onOpenDoc?: OpenDoc; onNew
 
         <div className="grid grid-cols-2 gap-6" style={{ marginTop: 28 }}>
           <section>
-            <StatusLabel s="approval" count={IN_APPROVAL.length} />
+            <StatusLabel s="approval" count={approvals.length} />
             <div className="flex flex-col gap-3">
-              {IN_APPROVAL.map(d => <RowCard key={d.name} top={d.when} name={d.name} sub={d.who} onClick={() => onOpenDoc?.(d)} />)}
+              {approvals.length === 0
+                ? <EmptyState title="אין מסמכים שממתינים לאישור" sub="מסמכים ששלחת לאישור, או שממתינים לאישור שלך, יופיעו כאן" />
+                : approvals.map(d => <RowCard key={d.name} top={d.when} name={d.name} sub={d.who} onClick={() => onOpenDoc?.(d)} />)}
             </div>
           </section>
           <section>

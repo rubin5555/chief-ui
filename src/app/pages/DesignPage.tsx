@@ -6,7 +6,7 @@ import { NewDocModal } from './Catalog';
 
 interface DesignPageProps {
   navigate: (path: string) => void;
-  onSelectDept: (dept: string) => void;
+  onSelectDept: (dept: string, search?: string) => void;
   onOpenCommandPage?: (org: string) => void;
   onOpenDoc?: (doc: { name: string; organization: string }) => void;
 }
@@ -24,7 +24,7 @@ export function DesignPage({ navigate, onSelectDept, onOpenCommandPage, onOpenDo
       <TopNavbar showBackArrow={false} isPersonalAreaActive={false} navigate={navigate} />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         <RightSidebar onSelectDepartment={onSelectDept} onOpenCommandPage={onOpenCommandPage} />
-        <HomeScreen onOpenDoc={onOpenDoc} onNewDoc={() => setShowNewDoc(true)} />
+        <HomeScreen onOpenDoc={onOpenDoc} onNewDoc={() => setShowNewDoc(true)} onSearch={q => onSelectDept('כל המסמכים', q)} />
       </div>
       {showNewDoc && <NewDocModal onClose={() => setShowNewDoc(false)} />}
     </div>
