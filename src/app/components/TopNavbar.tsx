@@ -179,7 +179,7 @@ export function TopNavbar({ showBackArrow = false, isPersonalAreaActive = false,
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div className="flex items-center gap-2 cursor-pointer" onClick={() => navigate('/')}>
-              <img src="/Chief.svg" alt="Chief" style={{ width: 26, height: 24 }} />
+              <img src={`${import.meta.env.BASE_URL}Chief.svg`} alt="Chief" style={{ width: 26, height: 24 }} />
               <h2 className="text-[#1E3A8A]">Chief</h2>
             </div>
 

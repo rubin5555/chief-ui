@@ -35,6 +35,7 @@ class ErrorBoundary extends Component<{children: ReactNode}, {error: Error | nul
 function App() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
   const [catalogInitDept, setCatalogInitDept] = useState<string | null>(null);
+  const [catalogInitSearch, setCatalogInitSearch] = useState('');
   const [editDocInfo, setEditDocInfo] = useState<EditDocInfo | null>(null);
 
   useEffect(() => {
@@ -48,7 +49,8 @@ function App() {
     setCurrentPath(path);
   };
 
-  const navigateToCatalog = (dept: string) => {
+  const navigateToCatalog = (dept: string, search = '') => {
+    setCatalogInitSearch(search);
     setCatalogInitDept(dept);
     navigate('/catalog');
   };
@@ -72,7 +74,7 @@ function App() {
   }
 
   if (currentPath === '/catalog') {
-    return <Catalog navigate={navigate} initialDept={catalogInitDept} onEditDoc={navigateToEdit} />;
+    return <Catalog navigate={navigate} initialDept={catalogInitDept} initialSearch={catalogInitSearch} onEditDoc={navigateToEdit} />;
   }
 
   if (currentPath === '/edit') {
