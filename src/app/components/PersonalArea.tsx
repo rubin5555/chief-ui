@@ -751,9 +751,11 @@ const HIER_VARIANT = (['a', 'b', 'c'] as const).find(v => v === new URLSearchPar
 // Fields that expand to show optional sub-fields (used in Col 3 of DynamicFieldPicker)
 const FIELD_CHILDREN: Record<string, string[]> = {
   'שם היחידה':    ['שם מלא', 'שם קצר', 'שם בעברית'],
-  'מפקד היחידה': ['דרגה', 'שם פרטי', 'שם משפחה'],
+  'מפקד היחידה': ['דרגה', 'שם פרטי', 'שם משפחה', 'פרטי קשר'],
+  'פרטי קשר':     ['טלפון', 'דוא"ל'],
   'כתובת היחידה': ['עיר', 'רחוב', 'מיקוד'],
-  'מיקום האיום':  ['אזור', 'קו רוחב', 'קו אורך'],
+  'מיקום האיום':  ['אזור', 'קואורדינטות'],
+  'קואורדינטות':  ['קו רוחב', 'קו אורך'],
 };
 
 function SidebarFieldPicker({
@@ -895,6 +897,41 @@ function DynamicFieldPicker({
   };
 
   const filteredInsts = selOp ? selOp.instances.filter(i => i.includes(instSearch)) : [];
+
+  // Nested sub-fields: a sub-field that has children of its own folds open like its parent
+  const [expandedSubs, setExpandedSubs] = useState<Set<string>>(new Set());
+  const renderSubFields = (path: string[]): ReactNode => (
+    <div className="mr-3 mb-1 border-r-2 border-[#1B3A6B]/10 pr-2">
+      {(FIELD_CHILDREN[path[path.length - 1]] ?? []).map(sf => {
+        const kids = FIELD_CHILDREN[sf];
+        const key = [...path, sf].join('\u001f');
+        const open = expandedSubs.has(key);
+        const sfLinked = !kids && selInsts.every(inst => isLinked(inst, sf, path));
+        return (
+          <div key={sf}>
+            <button type="button"
+              onClick={() => kids
+                ? setExpandedSubs(p => { const n = new Set(p); if (n.has(key)) n.delete(key); else n.add(key); return n; })
+                : toggleField(sf, path)}
+              className={`w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 mx-0.5 rounded-lg text-[11px] text-right transition-all mb-0.5 group ${open ? 'bg-[#EEF4FF] text-[#1B3A6B]' : sfLinked ? 'text-[#1B3A6B] bg-[#EEF4FF]/60' : 'text-gray-500 hover:bg-[#EEF4FF] hover:text-[#1B3A6B]'}`}
+              style={{ width: 'calc(100% - 4px)' }}>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <span className="text-[#1B3A6B]/20 flex-shrink-0 text-[10px]">└</span>
+                <span className={`truncate text-[10px] ${sfLinked || open ? 'font-semibold' : 'group-hover:font-medium'}`}>{sf}</span>
+                {sfLinked && <span className="text-[9px] text-[#1B3A6B]/50 flex-shrink-0">אופציונלי</span>}
+              </div>
+              {kids
+                ? <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform duration-200 ${open ? 'rotate-180 text-[#1B3A6B]' : 'text-gray-300 group-hover:text-[#1B3A6B]/50'}`} />
+                : sfLinked
+                  ? <><Check className="w-3 h-3 text-[#1B3A6B]/40 flex-shrink-0 group-hover:hidden" /><X className="w-3 h-3 text-[#1B3A6B] flex-shrink-0 hidden group-hover:block" /></>
+                  : <Plus className="w-3 h-3 text-transparent group-hover:text-[#1B3A6B]/50 flex-shrink-0 transition-colors" />}
+            </button>
+            {kids && open && renderSubFields([...path, sf])}
+          </div>
+        );
+      })}
+    </div>
+  );
 
   return (
     <>
@@ -1122,28 +1159,8 @@ function DynamicFieldPicker({
                     : <Plus className="w-3.5 h-3.5 text-transparent group-hover:text-[#1B3A6B]/50 flex-shrink-0 transition-colors" />}
               </button>
 
-              {/* Sub-fields (expanded hierarchy) */}
-              {subFields && isExpanded && (
-                <div className="mr-3 mb-1 border-r-2 border-[#1B3A6B]/10 pr-2">
-                  {subFields.map(sf => {
-                    const sfLinked = selInsts.every(inst => isLinked(inst, sf, [fn]));
-                    return (
-                      <button key={sf} type="button" onClick={() => toggleField(sf, [fn])}
-                        className={`w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 mx-0.5 rounded-lg text-[11px] text-right transition-all mb-0.5 group ${sfLinked ? 'text-[#1B3A6B] bg-[#EEF4FF]/60' : 'text-gray-500 hover:bg-[#EEF4FF] hover:text-[#1B3A6B]'}`}
-                        style={{ width: 'calc(100% - 4px)' }}>
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="text-[#1B3A6B]/20 flex-shrink-0 text-[10px]">└</span>
-                          <span className={`truncate text-[10px] ${sfLinked ? 'font-semibold' : 'group-hover:font-medium'}`}>{sf}</span>
-                          {sfLinked && <span className="text-[9px] text-[#1B3A6B]/50 flex-shrink-0">אופציונלי</span>}
-                        </div>
-                        {sfLinked
-                          ? <><Check className="w-3 h-3 text-[#1B3A6B]/40 flex-shrink-0 group-hover:hidden" /><X className="w-3 h-3 text-[#1B3A6B] flex-shrink-0 hidden group-hover:block" /></>
-                          : <Plus className="w-3 h-3 text-transparent group-hover:text-[#1B3A6B]/50 flex-shrink-0 transition-colors" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              {/* Sub-fields (expanded hierarchy, any depth) */}
+              {subFields && isExpanded && renderSubFields([fn])}
             </div>
           );
         }) : (
@@ -3342,55 +3359,78 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
               </div>
             );
             // Fields that come from one parent in the source system's hierarchy stay together, in the order first added
-            const groupByParent = (fields: DynamicField[]) => {
-              const out: ({ kind: 'field'; df: DynamicField } | { kind: 'group'; key: string; path: string[]; fields: DynamicField[] })[] = [];
+            // Fields stay together under their parents in the source system's hierarchy (any depth), in the order first added
+            type FieldNode = { kind: 'field'; df: DynamicField } | { kind: 'group'; key: string; name: string; path: string[]; count: number; items: FieldNode[] };
+            const groupTree = (fields: DynamicField[], depth = 0): FieldNode[] => {
+              const out: FieldNode[] = [];
+              const buckets = new Map<string, DynamicField[]>();
               fields.forEach(df => {
-                if (!df.parentPath?.length) { out.push({ kind: 'field', df }); return; }
-                const key = df.parentPath.join('\u001f');
-                const g = out.find(x => x.kind === 'group' && x.key === key);
-                if (g && g.kind === 'group') g.fields.push(df);
-                else out.push({ kind: 'group', key, path: df.parentPath, fields: [df] });
+                const pp = df.parentPath ?? [];
+                if (pp.length <= depth) { out.push({ kind: 'field', df }); return; }
+                const name = pp[depth];
+                if (!buckets.has(name)) {
+                  buckets.set(name, []);
+                  out.push({ kind: 'group', key: pp.slice(0, depth + 1).join('\u001f'), name, path: pp.slice(0, depth + 1), count: 0, items: [] });
+                }
+                buckets.get(name)!.push(df);
+              });
+              out.forEach(n => {
+                if (n.kind !== 'group') return;
+                const fs = buckets.get(n.name)!;
+                n.count = fs.length; n.items = groupTree(fs, depth + 1);
               });
               return out;
             };
+            // 'c' — group card; deeper levels are sub-headers inside the same card
+            const renderGroupRowsC = (items: FieldNode[], depth: number): ReactNode => items.map(n => n.kind === 'field'
+              ? <div key={n.df.id} style={{ paddingRight: (depth - 1) * 14 }}>{renderFieldCard(n.df, 'row')}</div>
+              : (
+                <div key={n.key}>
+                  <div className="flex items-center gap-1.5 px-3 pt-2 pb-1 bg-[#FBFCFE]" style={{ paddingRight: 12 + (depth - 1) * 14 }}>
+                    <span className="text-[#1B3A6B]/25 text-[10px] flex-shrink-0">└</span>
+                    <span className="flex-1 min-w-0 text-[11px] font-bold text-[#1B3A6B]/70 truncate">{n.name}</span>
+                    <span className="text-[10px] text-gray-400 flex-shrink-0">{n.count}</span>
+                  </div>
+                  <div className="divide-y divide-[#1B3A6B]/[0.06]">{renderGroupRowsC(n.items, depth + 1)}</div>
+                </div>
+              ));
+            // 'a' — tree: parent label (folds), children indented under a guide line
+            const renderTreeA = (items: FieldNode[], opKey: string, depth: number): ReactNode => items.map(n => {
+              if (n.kind === 'field') return renderFieldCard(n.df);
+              const gKey = `${opKey}|${n.key}`;
+              const folded = tFoldedGroups.has(gKey);
+              return (
+                <div key={n.key}>
+                  <button type="button"
+                    onClick={() => setTFoldedGroups(p => { const s2 = new Set(p); if (s2.has(gKey)) s2.delete(gKey); else s2.add(gKey); return s2; })}
+                    aria-expanded={!folded}
+                    className="w-full flex items-center gap-1.5 px-1 pt-0.5 pb-1 min-w-0 text-right rounded-md hover:bg-[#1B3A6B]/[0.04] transition-colors">
+                    <ChevronDown className={`w-3.5 h-3.5 text-[#1B3A6B]/40 flex-shrink-0 transition-transform duration-150 ${folded ? 'rotate-90' : ''}`} />
+                    <span className={`${depth === 0 ? 'text-[12px] text-gray-700' : 'text-[11.5px] text-gray-600'} font-bold truncate`}>{n.name}</span>
+                    {folded && <span className="text-[10px] text-gray-400 flex-shrink-0">· {n.count} שדות</span>}
+                  </button>
+                  {!folded && (
+                    <div className="mr-[11px] pr-3 border-r-2 border-[#1B3A6B]/10 flex flex-col gap-1.5">
+                      {renderTreeA(n.items, opKey, depth + 1)}
+                    </div>
+                  )}
+                </div>
+              );
+            });
             const renderOpFields = (op: { key: string; fields: DynamicField[] }) => {
-              const fields = op.fields;
-              if (HIER_VARIANT === 'b') return fields.map(df => renderFieldCard(df, 'path'));
-              return groupByParent(fields).map(item => {
-                if (item.kind === 'field') return renderFieldCard(item.df);
-                if (HIER_VARIANT === 'c') return (
-                  <div key={item.key} className="bg-white border border-[#1B3A6B]/10 rounded-xl shadow-[0_1px_2px_rgba(27,58,107,0.05)] overflow-hidden">
-                    <div className="flex items-center gap-1.5 px-3 pt-2 pb-1.5 bg-[#F8FAFD] border-b border-[#1B3A6B]/[0.07]">
-                      <Layers className="w-3.5 h-3.5 text-[#1B3A6B]/45 flex-shrink-0" />
-                      <span className="flex-1 min-w-0 text-[11.5px] font-bold text-[#1B3A6B]/80 truncate">{item.path.join(' › ')}</span>
-                      <span className="text-[10px] text-gray-400 flex-shrink-0">{item.fields.length} שדות</span>
-                    </div>
-                    <div className="divide-y divide-[#1B3A6B]/[0.06]">
-                      {item.fields.map(df => renderFieldCard(df, 'row'))}
-                    </div>
+              if (HIER_VARIANT === 'b') return op.fields.map(df => renderFieldCard(df, 'path'));
+              const tree = groupTree(op.fields);
+              if (HIER_VARIANT === 'a') return renderTreeA(tree, op.key, 0);
+              return tree.map(n => n.kind === 'field' ? renderFieldCard(n.df) : (
+                <div key={n.key} className="bg-white border border-[#1B3A6B]/10 rounded-xl shadow-[0_1px_2px_rgba(27,58,107,0.05)] overflow-hidden">
+                  <div className="flex items-center gap-1.5 px-3 pt-2 pb-1.5 bg-[#F8FAFD] border-b border-[#1B3A6B]/[0.07]">
+                    <Layers className="w-3.5 h-3.5 text-[#1B3A6B]/45 flex-shrink-0" />
+                    <span className="flex-1 min-w-0 text-[11.5px] font-bold text-[#1B3A6B]/80 truncate">{n.name}</span>
+                    <span className="text-[10px] text-gray-400 flex-shrink-0">{n.count} שדות</span>
                   </div>
-                );
-                // 'a' — tree: parent label (folds), children indented under a guide line
-                const gKey = `${op.key}|${item.key}`;
-                const folded = tFoldedGroups.has(gKey);
-                return (
-                  <div key={item.key}>
-                    <button type="button"
-                      onClick={() => setTFoldedGroups(p => { const n = new Set(p); if (n.has(gKey)) n.delete(gKey); else n.add(gKey); return n; })}
-                      aria-expanded={!folded}
-                      className="w-full flex items-center gap-1.5 px-1 pt-0.5 pb-1 min-w-0 text-right rounded-md hover:bg-[#1B3A6B]/[0.04] transition-colors">
-                      <ChevronDown className={`w-3.5 h-3.5 text-[#1B3A6B]/40 flex-shrink-0 transition-transform duration-150 ${folded ? 'rotate-90' : ''}`} />
-                      <span className="text-[12px] font-bold text-gray-700 truncate">{item.path.join(' › ')}</span>
-                      {folded && <span className="text-[10px] text-gray-400 flex-shrink-0">· {item.fields.length} שדות</span>}
-                    </button>
-                    {!folded && (
-                      <div className="mr-[11px] pr-3 border-r-2 border-[#1B3A6B]/10 flex flex-col gap-1.5">
-                        {item.fields.map(df => renderFieldCard(df))}
-                      </div>
-                    )}
-                  </div>
-                );
-              });
+                  <div className="divide-y divide-[#1B3A6B]/[0.06]">{renderGroupRowsC(n.items, 1)}</div>
+                </div>
+              ));
             };
             const isEmpty = tTemplateFields.length === 0;
             return (
