@@ -1,4 +1,4 @@
-import { Info, User, Eye, Send, CheckCircle, Share2, FileText, PenLine, List, Search, Folder, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, Lock, type LucideIcon} from 'lucide-react';
+import { Braces, Info, User, Eye, Send, CheckCircle, Share2, FileText, PenLine, List, Search, Folder, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, Lock, type LucideIcon} from 'lucide-react';
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { ImportDropdown } from './ImportDropdown';
 import { CustomSelect } from './CustomSelect';
@@ -745,8 +745,8 @@ const DYNAMIC_SYSTEMS = [
   ]},
 ];
 
-// Demo: how the source-fields panel shows hierarchy (?fh=a|b|c)
-const HIER_VARIANT = (['a', 'b', 'c'] as const).find(v => v === new URLSearchParams(window.location.search).get('fh')) ?? 'a';
+// Demo: how the source-fields panel shows hierarchy (?fh=a|a1|a2|a3|b|c)
+const HIER_VARIANT = (['a', 'a1', 'a2', 'a3', 'b', 'c'] as const).find(v => v === new URLSearchParams(window.location.search).get('fh')) ?? 'a';
 
 // Fields that expand to show optional sub-fields (used in Col 3 of DynamicFieldPicker)
 const FIELD_CHILDREN: Record<string, string[]> = {
@@ -3395,15 +3395,47 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                 </div>
               ));
             // 'a' — tree: parent label (folds), children indented under a guide line
+            const toggleFold = (gKey: string) => setTFoldedGroups(p => { const s2 = new Set(p); if (s2.has(gKey)) s2.delete(gKey); else s2.add(gKey); return s2; });
+            // Parent (object) row in the tree — styled as a field, not as a heading, so it doesn't read like an operation
+            const renderParentRow = (n: Extract<FieldNode, { kind: 'group' }>, gKey: string, folded: boolean, depth: number) => {
+              const chevron = <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-150 ${folded ? 'rotate-90' : ''} text-[#1B3A6B]/45`} />;
+              const objBadge = (
+                <span className="group/type relative flex-shrink-0" aria-label="סוג שדה: אובייקט">
+                  <span className="w-6 h-6 rounded-md flex items-center justify-center bg-[#F1ECF9] text-[#6B4FA5]"><Braces className="w-3.5 h-3.5" strokeWidth={2} /></span>
+                  <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md bg-gray-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg opacity-0 group-hover/type:opacity-100 transition-opacity z-20">שדה מורכב — מכיל שדות</span>
+                </span>
+              );
+              const count = <span className="text-[10.5px] text-gray-400 flex-shrink-0">{n.count}</span>;
+              if (HIER_VARIANT === 'a2') return (
+                <button type="button" onClick={() => toggleFold(gKey)} aria-expanded={!folded}
+                  className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full bg-[#EEF1F7] border border-[#1B3A6B]/10 text-right hover:bg-[#E5EAF3] transition-colors">
+                  {chevron}
+                  <Braces className="w-3.5 h-3.5 text-[#6B4FA5] flex-shrink-0" />
+                  <span className="text-[12.5px] font-semibold text-gray-700 truncate">{n.name}</span>
+                  <span className="text-[10.5px] text-gray-400 flex-shrink-0">· {n.count}</span>
+                </button>
+              );
+              // a1: tinted card · a3: white card like a field
+              return (
+                <button type="button" onClick={() => toggleFold(gKey)} aria-expanded={!folded}
+                  className={`w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-right transition-colors border ${HIER_VARIANT === 'a1'
+                    ? 'bg-[#EEF1F7] border-[#1B3A6B]/[0.08] hover:bg-[#E7ECF4]'
+                    : 'bg-white border-[#1B3A6B]/10 shadow-[0_1px_2px_rgba(27,58,107,0.05)] hover:bg-[#F7F9FC]'}`}>
+                  {chevron}
+                  <span className={`flex-1 min-w-0 text-[13px] font-semibold truncate ${HIER_VARIANT === 'a1' ? 'text-gray-700' : 'text-gray-800'}`}>{n.name}</span>
+                  {count}
+                  {objBadge}
+                </button>
+              );
+            };
+            // 'a' — tree: parent (folds), children indented under it
             const renderTreeA = (items: FieldNode[], opKey: string, depth: number): ReactNode => items.map(n => {
               if (n.kind === 'field') return renderFieldCard(n.df);
               const gKey = `${opKey}|${n.key}`;
               const folded = tFoldedGroups.has(gKey);
-              return (
+              if (HIER_VARIANT === 'a') return (
                 <div key={n.key}>
-                  <button type="button"
-                    onClick={() => setTFoldedGroups(p => { const s2 = new Set(p); if (s2.has(gKey)) s2.delete(gKey); else s2.add(gKey); return s2; })}
-                    aria-expanded={!folded}
+                  <button type="button" onClick={() => toggleFold(gKey)} aria-expanded={!folded}
                     className="w-full flex items-center gap-1.5 px-1 pt-0.5 pb-1 min-w-0 text-right rounded-md hover:bg-[#1B3A6B]/[0.04] transition-colors">
                     <ChevronDown className={`w-3.5 h-3.5 text-[#1B3A6B]/40 flex-shrink-0 transition-transform duration-150 ${folded ? 'rotate-90' : ''}`} />
                     <span className={`${depth === 0 ? 'text-[12px] text-gray-700' : 'text-[11.5px] text-gray-600'} font-bold truncate`}>{n.name}</span>
@@ -3416,11 +3448,33 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                   )}
                 </div>
               );
+              const kids = renderTreeA(n.items, opKey, depth + 1) as ReactNode[];
+              return (
+                <div key={n.key} className="flex flex-col gap-1.5">
+                  {renderParentRow(n, gKey, folded, depth)}
+                  {!folded && (HIER_VARIANT === 'a3' ? (
+                    // elbow connectors: each child hangs from the parent
+                    <div className="flex flex-col gap-1.5 -mt-1.5 pt-1.5">
+                      {kids.map((k, idx) => (
+                        <div key={idx} className="relative pr-[22px]">
+                          <span className="absolute right-[13px] w-[2px] bg-[#1B3A6B]/15" style={{ top: -6, height: idx === kids.length - 1 ? 'calc(1.4rem + 6px)' : 'calc(100% + 6px)' }} />
+                          <span className="absolute right-[13px] w-[9px] h-[2px] bg-[#1B3A6B]/15 rounded-l" style={{ top: '1.4rem' }} />
+                          {k}
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className={`${HIER_VARIANT === 'a2' ? 'mr-[13px]' : 'mr-[17px]'} pr-3 border-r-2 border-[#1B3A6B]/10 flex flex-col gap-1.5`}>
+                      {kids}
+                    </div>
+                  ))}
+                </div>
+              );
             });
             const renderOpFields = (op: { key: string; fields: DynamicField[] }) => {
               if (HIER_VARIANT === 'b') return op.fields.map(df => renderFieldCard(df, 'path'));
               const tree = groupTree(op.fields);
-              if (HIER_VARIANT === 'a') return renderTreeA(tree, op.key, 0);
+              if (HIER_VARIANT !== 'c') return renderTreeA(tree, op.key, 0);
               return tree.map(n => n.kind === 'field' ? renderFieldCard(n.df) : (
                 <div key={n.key} className="bg-white border border-[#1B3A6B]/10 rounded-xl shadow-[0_1px_2px_rgba(27,58,107,0.05)] overflow-hidden">
                   <div className="flex items-center gap-1.5 px-3 pt-2 pb-1.5 bg-[#F8FAFD] border-b border-[#1B3A6B]/[0.07]">
