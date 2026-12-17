@@ -445,14 +445,22 @@ type DynamicField = {
   operationId: string; operationName: string;
   instanceName: string;
   fieldName: string;
+  // Ancestors of the field inside the source system's data hierarchy (outermost first), e.g. ['מפקד היחידה'] for 'דרגה'
+  parentPath?: string[];
 };
+
+// "מפקד היחידה › דרגה"
+const fieldFullLabel = (df: Pick<DynamicField, 'fieldName' | 'parentPath'>) =>
+  [...(df.parentPath ?? []), df.fieldName].join(' › ');
+const _parentPrefixHtml = (df: DynamicField) =>
+  df.parentPath?.length ? `<span style="font-weight:500;opacity:0.6">${df.parentPath.join(' › ')} › </span>` : '';
 
 const _DB_ICON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="#1B3A6B" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;display:inline-block;vertical-align:middle;margin-left:2px"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5V19a9 3 0 0 0 18 0V5"/><path d="M3 12a9 3 0 0 0 18 0"/></svg>`;
 
 // Each chip is wrapped in an editable <div> so it sits on its own line and the
 // user can type free text before/after it in the same line.
 const makeChipHtml = (df: DynamicField): string =>
-  `<span data-chip-id="${df.id}" data-chip-field="${encodeURIComponent(df.fieldName)}" data-chip-op="${df.operationId}" data-chip-op-name="${encodeURIComponent(df.operationName)}" data-chip-system="${df.systemId}" data-chip-system-name="${encodeURIComponent(df.systemName)}" data-chip-instance="${encodeURIComponent(df.instanceName)}" contenteditable="false" draggable="true" style="display:inline-flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;background:#EEF4FF;border:1px solid rgba(27,58,107,0.25);border-radius:8px;font-size:11px;color:#1B3A6B;font-weight:600;cursor:grab;white-space:nowrap;user-select:none;line-height:1.5;box-shadow:0 1px 2px rgba(27,58,107,0.08);vertical-align:middle">${_DB_ICON_SVG} ${df.fieldName}<span style="font-weight:400;opacity:0.5;font-size:9.5px"> · ${df.instanceName} · ${df.operationName}</span><button data-chip-remove="${df.id}" contenteditable="false" style="margin-right:5px;opacity:0.4;cursor:pointer;background:none;border:none;color:#1B3A6B;padding:0;line-height:1;font-size:13px;font-family:inherit">×</button></span>`;
+  `<span data-chip-id="${df.id}" data-chip-field="${encodeURIComponent(df.fieldName)}" data-chip-op="${df.operationId}" data-chip-op-name="${encodeURIComponent(df.operationName)}" data-chip-system="${df.systemId}" data-chip-system-name="${encodeURIComponent(df.systemName)}" data-chip-instance="${encodeURIComponent(df.instanceName)}" data-chip-parent="${encodeURIComponent((df.parentPath ?? []).join('\u001f'))}" contenteditable="false" draggable="true" style="display:inline-flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;background:#EEF4FF;border:1px solid rgba(27,58,107,0.25);border-radius:8px;font-size:11px;color:#1B3A6B;font-weight:600;cursor:grab;white-space:nowrap;user-select:none;line-height:1.5;box-shadow:0 1px 2px rgba(27,58,107,0.08);vertical-align:middle">${_DB_ICON_SVG} ${_parentPrefixHtml(df)}${df.fieldName}<span style="font-weight:400;opacity:0.5;font-size:9.5px"> · ${df.instanceName} · ${df.operationName}</span><button data-chip-remove="${df.id}" contenteditable="false" style="margin-right:5px;opacity:0.4;cursor:pointer;background:none;border:none;color:#1B3A6B;padding:0;line-height:1;font-size:13px;font-family:inherit">×</button></span>`;
 
 const extractChipIds = (html: string): string[] => {
   const div = document.createElement('div');
@@ -471,6 +479,7 @@ const parseChipsFromHtml = (html: string): DynamicField[] => {
     systemId:      el.getAttribute('data-chip-system') || '',
     systemName:    decodeURIComponent(el.getAttribute('data-chip-system-name') || ''),
     instanceName:  decodeURIComponent(el.getAttribute('data-chip-instance') || ''),
+    parentPath:    (() => { const v = decodeURIComponent(el.getAttribute('data-chip-parent') || ''); return v ? v.split('\u001f') : undefined; })(),
   }));
 };
 
@@ -592,7 +601,7 @@ function ContentEditor({
 
 // Compact chip used inside single-line fields (e.g. template name)
 const makeInlineChipHtml = (df: DynamicField): string =>
-  `<span data-chip-id="${df.id}" title="${df.systemName} · ${df.operationName}${df.instanceName ? ` · ${df.instanceName}` : ''}" contenteditable="false" style="display:inline-flex;align-items:center;gap:3px;padding:1px 6px 1px 5px;margin:0 2px;background:#EEF4FF;border:1px solid rgba(27,58,107,0.25);border-radius:7px;font-size:12px;color:#1B3A6B;font-weight:600;white-space:nowrap;user-select:none;line-height:1.5;vertical-align:middle">${_DB_ICON_SVG} ${df.fieldName}<button data-chip-remove="${df.id}" contenteditable="false" style="margin-right:3px;opacity:0.4;cursor:pointer;background:none;border:none;color:#1B3A6B;padding:0;line-height:1;font-size:13px;font-family:inherit">×</button></span>`;
+  `<span data-chip-id="${df.id}" title="${df.systemName} · ${df.operationName}${df.instanceName ? ` · ${df.instanceName}` : ''}" contenteditable="false" style="display:inline-flex;align-items:center;gap:3px;padding:1px 6px 1px 5px;margin:0 2px;background:#EEF4FF;border:1px solid rgba(27,58,107,0.25);border-radius:7px;font-size:12px;color:#1B3A6B;font-weight:600;white-space:nowrap;user-select:none;line-height:1.5;vertical-align:middle">${_DB_ICON_SVG} ${_parentPrefixHtml(df)}${df.fieldName}<button data-chip-remove="${df.id}" contenteditable="false" style="margin-right:3px;opacity:0.4;cursor:pointer;background:none;border:none;color:#1B3A6B;padding:0;line-height:1;font-size:13px;font-family:inherit">×</button></span>`;
 
 // Single-line input that mixes free text with source-system chips dropped at the caret.
 // While dragging over it, a ghost chip is inserted live into the text at the pointer and pushes the words aside.
@@ -655,7 +664,7 @@ function InlineChipInput({ value, onChange, placeholder = '', fields, invalid = 
     g.setAttribute('data-ghost', '');
     g.contentEditable = 'false';
     g.className = animate ? 'ghost-chip ghost-chip-in' : 'ghost-chip';
-    g.innerHTML = `<span style="font-weight:700;font-size:13px;line-height:1">+</span>${df ? df.fieldName : 'שדה'}`;
+    g.innerHTML = `<span style="font-weight:700;font-size:13px;line-height:1">+</span>${df ? fieldFullLabel(df) : 'שדה'}`;
     return g;
   };
 
@@ -736,10 +745,15 @@ const DYNAMIC_SYSTEMS = [
   ]},
 ];
 
+// Demo: how the source-fields panel shows hierarchy (?fh=a|b|c)
+const HIER_VARIANT = (['a', 'b', 'c'] as const).find(v => v === new URLSearchParams(window.location.search).get('fh')) ?? 'a';
+
 // Fields that expand to show optional sub-fields (used in Col 3 of DynamicFieldPicker)
 const FIELD_CHILDREN: Record<string, string[]> = {
   'שם היחידה':    ['שם מלא', 'שם קצר', 'שם בעברית'],
   'מפקד היחידה': ['דרגה', 'שם פרטי', 'שם משפחה'],
+  'כתובת היחידה': ['עיר', 'רחוב', 'מיקוד'],
+  'מיקום האיום':  ['אזור', 'קו רוחב', 'קו אורך'],
 };
 
 function SidebarFieldPicker({
@@ -866,13 +880,16 @@ function DynamicFieldPicker({
     setSelInsts(prev => prev.includes(inst) ? prev.filter(i => i !== inst) : [...prev, inst]);
   };
 
-  const toggleField = (fn: string) => {
+  const samePath = (a?: string[], b?: string[]) => (a ?? []).join('\u001f') === (b ?? []).join('\u001f');
+  const isLinked = (inst: string, fn: string, parentPath?: string[]) =>
+    existingFields.some(f => f.operationId === selOp!.id && f.instanceName === inst && f.fieldName === fn && samePath(f.parentPath, parentPath));
+  const toggleField = (fn: string, parentPath?: string[]) => {
     if (!selSys || !selOp || selInsts.length === 0) return;
     const toAdd: DynamicField[] = [];
     selInsts.forEach(inst => {
-      const existing = existingFields.find(f => f.operationId === selOp!.id && f.instanceName === inst && f.fieldName === fn);
+      const existing = existingFields.find(f => f.operationId === selOp!.id && f.instanceName === inst && f.fieldName === fn && samePath(f.parentPath, parentPath));
       if (existing) onRemove?.(existing.id);
-      else toAdd.push({ id: `df-${Date.now()}-${Math.random().toString(36).slice(2)}`, systemId: selSys!.id, systemName: selSys!.name, operationId: selOp!.id, operationName: selOp!.name, instanceName: inst, fieldName: fn });
+      else toAdd.push({ id: `df-${Date.now()}-${Math.random().toString(36).slice(2)}`, systemId: selSys!.id, systemName: selSys!.name, operationId: selOp!.id, operationName: selOp!.name, instanceName: inst, fieldName: fn, ...(parentPath ? { parentPath } : {}) });
     });
     if (toAdd.length > 0) onAdd(toAdd);
   };
@@ -1080,7 +1097,7 @@ function DynamicFieldPicker({
       <div className="flex-1 min-w-0 overflow-y-auto border-l border-gray-100 bg-white">
         <p className="text-[9px] font-semibold text-gray-400 tracking-widest uppercase px-3 pt-3 pb-2 sticky top-0 bg-white/95 backdrop-blur-sm border-b border-gray-50">שדה מידע</p>
         {selInsts.length > 0 && selOp ? selOp.fields.map(fn => {
-          const linked = selInsts.every(inst => existingFields.some(f => f.operationId === selOp!.id && f.instanceName === inst && f.fieldName === fn));
+          const linked = selInsts.every(inst => isLinked(inst, fn));
           const subFields = FIELD_CHILDREN[fn];
           const isExpanded = expandedField === fn;
 
@@ -1109,9 +1126,9 @@ function DynamicFieldPicker({
               {subFields && isExpanded && (
                 <div className="mr-3 mb-1 border-r-2 border-[#1B3A6B]/10 pr-2">
                   {subFields.map(sf => {
-                    const sfLinked = selInsts.every(inst => existingFields.some(f => f.operationId === selOp!.id && f.instanceName === inst && f.fieldName === sf));
+                    const sfLinked = selInsts.every(inst => isLinked(inst, sf, [fn]));
                     return (
-                      <button key={sf} type="button" onClick={() => toggleField(sf)}
+                      <button key={sf} type="button" onClick={() => toggleField(sf, [fn])}
                         className={`w-full flex items-center justify-between gap-1.5 px-2.5 py-1.5 mx-0.5 rounded-lg text-[11px] text-right transition-all mb-0.5 group ${sfLinked ? 'text-[#1B3A6B] bg-[#EEF4FF]/60' : 'text-gray-500 hover:bg-[#EEF4FF] hover:text-[#1B3A6B]'}`}
                         style={{ width: 'calc(100% - 4px)' }}>
                         <div className="flex items-center gap-1.5 min-w-0">
@@ -1913,6 +1930,8 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
   const [tFieldDesigns, setTFieldDesigns] = useState<Record<string, FieldDesign>>({});
   const [tDesignFieldId, setTDesignFieldId] = useState<string | null>(null);
   const [tDropHover, setTDropHover] = useState<TLinkKey | null>(null);
+  // Folded parent groups in the source-fields panel (key: operation|parent path)
+  const [tFoldedGroups, setTFoldedGroups] = useState<Set<string>>(new Set());
   const removeTField = (id: string) => {
     setTTemplateFields(p => p.filter(f => f.id !== id));
     setTFieldDesigns(p => { const n = { ...p }; delete n[id]; return n; });
@@ -1967,7 +1986,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
         {linked ? (
           <div className="flex items-center gap-2 px-3 bg-[#EEF4FF] border border-[#1B3A6B]/25 rounded-xl" style={{ height: 38 }}>
             <Database className="w-3.5 h-3.5 text-[#1B3A6B] flex-shrink-0" />
-            <span className="text-sm font-semibold text-[#1B3A6B] truncate">{linked.fieldName}</span>
+            <span className="text-sm font-semibold text-[#1B3A6B] truncate">{linked.parentPath?.length ? <span className="font-medium text-[#1B3A6B]/60">{linked.parentPath.join(' › ')} › </span> : null}{linked.fieldName}</span>
             <span className="flex items-center gap-1 text-[11px] text-[#1B3A6B]/50 truncate flex-1 min-w-0"><SystemIcon name={linked.systemName} size="xs" />{linked.systemName}</span>
             <button type="button" title="ביטול קישור — חזרה למילוי ידני"
               onClick={() => { setTLinkedFields(p => { const n = { ...p }; delete n[key]; return n; }); setTemplateDirty(true); }}
@@ -3251,6 +3270,128 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
               if (!op) { op = { key, name: f.operationName, instance: f.instanceName, fields: [] }; sys.ops.push(op); }
               op.fields.push(f);
             });
+            // One draggable field. look: 'card' (standalone), 'path' (card with its parent path), 'row' (inside a group card)
+            const renderFieldCard = (df: DynamicField, look: 'card' | 'path' | 'row' = 'card') => (
+              <div key={df.id} title={fieldFullLabel(df)}
+                draggable
+                onDragStart={e => {
+                  e.dataTransfer.effectAllowed = 'copy';
+                  e.dataTransfer.setData(DYN_MIME, df.id);
+                  e.dataTransfer.setData('text/x-chip-html', makeChipHtml(df));
+                  setTDragActive(true); setTDragField(df);
+                }}
+                onDragEnd={() => { setTDragActive(false); setTDragField(null); setTDropHover(null); }}
+                className={`flex items-center gap-2 cursor-grab select-none hover:bg-[#EEF4FF] active:opacity-60 transition-colors group ${look === 'row'
+                ? 'px-3 py-2'
+                : 'px-3 py-2.5 bg-white border border-[#1B3A6B]/10 rounded-xl shadow-[0_1px_2px_rgba(27,58,107,0.05)] hover:border-[#3B82F6]/40'}`}>
+                <GripVertical className="w-3.5 h-3.5 text-[#3B82F6]/50 flex-shrink-0 group-hover:text-[#3B82F6] transition-colors" />
+                {look === 'path' && df.parentPath?.length ? (
+                <span className="flex-1 min-w-0 flex flex-col leading-tight">
+                  <span className="text-[10.5px] font-medium text-gray-400 truncate">{df.parentPath.join(' › ')} ›</span>
+                  <span className="text-[13px] font-semibold text-gray-800 truncate">{df.fieldName}</span>
+                </span>
+              ) : (
+                <span className="flex-1 min-w-0 text-[13px] font-semibold text-gray-800 truncate">{df.fieldName}</span>
+              )}
+                {(() => {
+                  const type = fieldTypeOf(df.fieldName);
+                  const designable = fieldShapeOf(df.fieldName) !== 'text';
+                  const designed = Boolean(tFieldDesigns[df.id]);
+                  return (
+                    <>
+                      {designable && (
+                        <button
+                          onMouseDown={e => e.stopPropagation()}
+                          onClick={() => setTDesignFieldId(df.id)}
+                          aria-label={`עיצוב תצוגת ${df.fieldName}`}
+                          className={`group/design relative p-1 rounded-md transition-all flex-shrink-0 ${designed
+                            ? 'text-[#1B3A6B] bg-[#EEF4FF] opacity-100'
+                            : 'text-[#1B3A6B]/75 hover:text-[#1B3A6B] hover:bg-[#EEF4FF]'}`}>
+                          <Paintbrush className="w-3.5 h-3.5" />
+                          <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md bg-gray-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg opacity-0 translate-y-0.5 group-hover/design:opacity-100 group-hover/design:translate-y-0 transition-all duration-150 z-20">
+                            {designed ? 'עריכת עיצוב תצוגה' : 'עיצוב תצוגה'}
+                            <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
+                          </span>
+                          {designed && <span className="absolute -top-0.5 -left-0.5 w-1.5 h-1.5 rounded-full bg-[#3B82F6] ring-2 ring-white" />}
+                        </button>
+                      )}
+                      {(() => {
+                        const { Icon, bg, fg } = FIELD_TYPE_BADGE[type];
+                        return (
+                          <span className="group/type relative flex-shrink-0" aria-label={`סוג שדה: ${FIELD_TYPE_LABELS[type]}`}>
+                            <span className="w-6 h-6 rounded-md flex items-center justify-center transition-[filter] group-hover/type:brightness-95" style={{ background: bg, color: fg }}>
+                              <Icon className="w-3.5 h-3.5" strokeWidth={2} />
+                            </span>
+                            <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md bg-gray-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg opacity-0 translate-y-0.5 group-hover/type:opacity-100 group-hover/type:translate-y-0 transition-all duration-150 z-20">
+                              {FIELD_TYPE_LABELS[type]}
+                              <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
+                            </span>
+                          </span>
+                        );
+                      })()}
+                    </>
+                  );
+                })()}
+                <button
+                  onMouseDown={e => e.stopPropagation()}
+                  onClick={() => removeTField(df.id)}
+                  title="הסרה"
+                  className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-gray-300 hover:text-[#1B3A6B] transition-all flex-shrink-0">
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            );
+            // Fields that come from one parent in the source system's hierarchy stay together, in the order first added
+            const groupByParent = (fields: DynamicField[]) => {
+              const out: ({ kind: 'field'; df: DynamicField } | { kind: 'group'; key: string; path: string[]; fields: DynamicField[] })[] = [];
+              fields.forEach(df => {
+                if (!df.parentPath?.length) { out.push({ kind: 'field', df }); return; }
+                const key = df.parentPath.join('\u001f');
+                const g = out.find(x => x.kind === 'group' && x.key === key);
+                if (g && g.kind === 'group') g.fields.push(df);
+                else out.push({ kind: 'group', key, path: df.parentPath, fields: [df] });
+              });
+              return out;
+            };
+            const renderOpFields = (op: { key: string; fields: DynamicField[] }) => {
+              const fields = op.fields;
+              if (HIER_VARIANT === 'b') return fields.map(df => renderFieldCard(df, 'path'));
+              return groupByParent(fields).map(item => {
+                if (item.kind === 'field') return renderFieldCard(item.df);
+                if (HIER_VARIANT === 'c') return (
+                  <div key={item.key} className="bg-white border border-[#1B3A6B]/10 rounded-xl shadow-[0_1px_2px_rgba(27,58,107,0.05)] overflow-hidden">
+                    <div className="flex items-center gap-1.5 px-3 pt-2 pb-1.5 bg-[#F8FAFD] border-b border-[#1B3A6B]/[0.07]">
+                      <Layers className="w-3.5 h-3.5 text-[#1B3A6B]/45 flex-shrink-0" />
+                      <span className="flex-1 min-w-0 text-[11.5px] font-bold text-[#1B3A6B]/80 truncate">{item.path.join(' › ')}</span>
+                      <span className="text-[10px] text-gray-400 flex-shrink-0">{item.fields.length} שדות</span>
+                    </div>
+                    <div className="divide-y divide-[#1B3A6B]/[0.06]">
+                      {item.fields.map(df => renderFieldCard(df, 'row'))}
+                    </div>
+                  </div>
+                );
+                // 'a' — tree: parent label (folds), children indented under a guide line
+                const gKey = `${op.key}|${item.key}`;
+                const folded = tFoldedGroups.has(gKey);
+                return (
+                  <div key={item.key}>
+                    <button type="button"
+                      onClick={() => setTFoldedGroups(p => { const n = new Set(p); if (n.has(gKey)) n.delete(gKey); else n.add(gKey); return n; })}
+                      aria-expanded={!folded}
+                      className="w-full flex items-center gap-1.5 px-1 pt-0.5 pb-1 min-w-0 text-right rounded-md hover:bg-[#1B3A6B]/[0.04] transition-colors">
+                      <ChevronDown className={`w-3.5 h-3.5 text-[#1B3A6B]/40 flex-shrink-0 transition-transform duration-150 ${folded ? 'rotate-90' : ''}`} />
+                      <span className="text-[12px] font-bold text-gray-700 truncate">{item.path.join(' › ')}</span>
+                      {folded && <span className="text-[10px] text-gray-400 flex-shrink-0">· {item.fields.length} שדות</span>}
+                    </button>
+                    {!folded && (
+                      <div className="mr-[11px] pr-3 border-r-2 border-[#1B3A6B]/10 flex flex-col gap-1.5">
+                        {item.fields.map(df => renderFieldCard(df))}
+                      </div>
+                    )}
+                  </div>
+                );
+              });
+            };
             const isEmpty = tTemplateFields.length === 0;
             return (
               <div dir="rtl"
@@ -3334,67 +3475,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                                   {op.instance && <span className="text-[10px] text-gray-400 truncate">· {op.instance}</span>}
                                 </div>
                                 <div className="flex flex-col gap-1.5">
-                                  {op.fields.map(df => (
-                                    <div key={df.id}
-                                      draggable
-                                      onDragStart={e => {
-                                        e.dataTransfer.effectAllowed = 'copy';
-                                        e.dataTransfer.setData(DYN_MIME, df.id);
-                                        e.dataTransfer.setData('text/x-chip-html', makeChipHtml(df));
-                                        setTDragActive(true); setTDragField(df);
-                                      }}
-                                      onDragEnd={() => { setTDragActive(false); setTDragField(null); setTDropHover(null); }}
-                                      className="flex items-center gap-2 px-3 py-2.5 bg-white border border-[#1B3A6B]/10 rounded-xl cursor-grab select-none shadow-[0_1px_2px_rgba(27,58,107,0.05)] hover:bg-[#EEF4FF] hover:border-[#3B82F6]/40 active:opacity-60 transition-colors group">
-                                      <GripVertical className="w-3.5 h-3.5 text-[#3B82F6]/50 flex-shrink-0 group-hover:text-[#3B82F6] transition-colors" />
-                                      <span className="flex-1 min-w-0 text-[13px] font-semibold text-gray-800 truncate">{df.fieldName}</span>
-                                      {(() => {
-                                        const type = fieldTypeOf(df.fieldName);
-                                        const designable = fieldShapeOf(df.fieldName) !== 'text';
-                                        const designed = Boolean(tFieldDesigns[df.id]);
-                                        return (
-                                          <>
-                                            {designable && (
-                                              <button
-                                                onMouseDown={e => e.stopPropagation()}
-                                                onClick={() => setTDesignFieldId(df.id)}
-                                                aria-label={`עיצוב תצוגת ${df.fieldName}`}
-                                                className={`group/design relative p-1 rounded-md transition-all flex-shrink-0 ${designed
-                                                  ? 'text-[#1B3A6B] bg-[#EEF4FF] opacity-100'
-                                                  : 'text-[#1B3A6B]/75 hover:text-[#1B3A6B] hover:bg-[#EEF4FF]'}`}>
-                                                <Paintbrush className="w-3.5 h-3.5" />
-                                                <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md bg-gray-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg opacity-0 translate-y-0.5 group-hover/design:opacity-100 group-hover/design:translate-y-0 transition-all duration-150 z-20">
-                                                  {designed ? 'עריכת עיצוב תצוגה' : 'עיצוב תצוגה'}
-                                                  <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
-                                                </span>
-                                                {designed && <span className="absolute -top-0.5 -left-0.5 w-1.5 h-1.5 rounded-full bg-[#3B82F6] ring-2 ring-white" />}
-                                              </button>
-                                            )}
-                                            {(() => {
-                                              const { Icon, bg, fg } = FIELD_TYPE_BADGE[type];
-                                              return (
-                                                <span className="group/type relative flex-shrink-0" aria-label={`סוג שדה: ${FIELD_TYPE_LABELS[type]}`}>
-                                                  <span className="w-6 h-6 rounded-md flex items-center justify-center transition-[filter] group-hover/type:brightness-95" style={{ background: bg, color: fg }}>
-                                                    <Icon className="w-3.5 h-3.5" strokeWidth={2} />
-                                                  </span>
-                                                  <span className="pointer-events-none absolute bottom-full left-1/2 -translate-x-1/2 mb-1.5 px-2 py-1 rounded-md bg-gray-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg opacity-0 translate-y-0.5 group-hover/type:opacity-100 group-hover/type:translate-y-0 transition-all duration-150 z-20">
-                                                    {FIELD_TYPE_LABELS[type]}
-                                                    <span className="absolute top-full left-1/2 -translate-x-1/2 border-4 border-transparent border-t-gray-900" />
-                                                  </span>
-                                                </span>
-                                              );
-                                            })()}
-                                          </>
-                                        );
-                                      })()}
-                                      <button
-                                        onMouseDown={e => e.stopPropagation()}
-                                        onClick={() => removeTField(df.id)}
-                                        title="הסרה"
-                                        className="opacity-0 group-hover:opacity-100 p-0.5 rounded text-gray-300 hover:text-[#1B3A6B] transition-all flex-shrink-0">
-                                        <X className="w-3.5 h-3.5" />
-                                      </button>
-                                    </div>
-                                  ))}
+                                  {renderOpFields(op)}
                                 </div>
                               </div>
                             ))}
