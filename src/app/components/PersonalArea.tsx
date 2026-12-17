@@ -746,7 +746,7 @@ const DYNAMIC_SYSTEMS = [
 ];
 
 // Demo: how the source-fields panel shows hierarchy (?fh=a|a1|a2|a3|b|c)
-const HIER_VARIANT = (['a', 'a1', 'a2', 'a3', 'b', 'c'] as const).find(v => v === new URLSearchParams(window.location.search).get('fh')) ?? 'a';
+const HIER_VARIANT = (['a', 'a1', 'a2', 'a3', 'a4', 'a5', 'a6', 'a7', 'b', 'c'] as const).find(v => v === new URLSearchParams(window.location.search).get('fh')) ?? 'a';
 
 // Fields that expand to show optional sub-fields (used in Col 3 of DynamicFieldPicker)
 const FIELD_CHILDREN: Record<string, string[]> = {
@@ -3406,6 +3406,45 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                 </span>
               );
               const count = <span className="text-[10.5px] text-gray-400 flex-shrink-0">{n.count}</span>;
+              // a4: no box — field-weight text with an object icon, chevron at the far end
+              if (HIER_VARIANT === 'a4') return (
+                <button type="button" onClick={() => toggleFold(gKey)} aria-expanded={!folded}
+                  className="w-full flex items-center gap-2 px-3 py-1.5 rounded-lg text-right hover:bg-[#1B3A6B]/[0.04] transition-colors">
+                  <Braces className="w-3.5 h-3.5 text-[#1B3A6B]/45 flex-shrink-0" />
+                  <span className="flex-1 min-w-0 text-[13px] font-semibold text-gray-800 truncate">{n.name}</span>
+                  <span className="text-[10.5px] text-gray-400 flex-shrink-0">{n.count} שדות</span>
+                  <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-150 ${folded ? 'rotate-90' : ''} text-gray-400`} />
+                </button>
+              );
+              // a5: slim dashed outline — a container, clearly not draggable
+              if (HIER_VARIANT === 'a5') return (
+                <button type="button" onClick={() => toggleFold(gKey)} aria-expanded={!folded}
+                  className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-right border border-dashed border-[#1B3A6B]/25 hover:bg-white/70 transition-colors">
+                  {chevron}
+                  <span className="flex-1 min-w-0 text-[13px] font-semibold text-gray-700 truncate">{n.name}</span>
+                  <span className="text-[10.5px] text-gray-400 flex-shrink-0">{n.count} שדות</span>
+                </button>
+              );
+              // a6: tree node — a dot that starts the guide line, name in field weight
+              if (HIER_VARIANT === 'a6') return (
+                <button type="button" onClick={() => toggleFold(gKey)} aria-expanded={!folded}
+                  className="w-full flex items-center gap-2 pr-[13px] pl-3 py-1.5 rounded-lg text-right hover:bg-[#1B3A6B]/[0.04] transition-colors">
+                  <span className={`w-2.5 h-2.5 rounded-full flex-shrink-0 border-2 ${folded ? 'border-[#1B3A6B]/35 bg-white' : 'border-[#1B3A6B]/35 bg-[#1B3A6B]/35'}`} />
+                  <span className="flex-1 min-w-0 text-[13px] font-semibold text-gray-800 truncate">{n.name}</span>
+                  <span className="text-[10.5px] text-gray-400 flex-shrink-0">{n.count}</span>
+                  <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-150 ${folded ? 'rotate-90' : ''} text-gray-400`} />
+                </button>
+              );
+              // a7: white field card with a stacked-paper edge (a field that holds fields)
+              if (HIER_VARIANT === 'a7') return (
+                <button type="button" onClick={() => toggleFold(gKey)} aria-expanded={!folded}
+                  className="relative w-full flex items-center gap-2 px-3 py-2.5 rounded-xl text-right bg-white border border-[#1B3A6B]/10 hover:bg-[#F7F9FC] transition-colors"
+                  style={{ boxShadow: folded ? '0 3px 0 -1px #fff, 0 3px 0 0 rgba(27,58,107,0.12), 0 6px 0 -2px #fff, 0 6px 0 -1px rgba(27,58,107,0.08)' : '0 1px 2px rgba(27,58,107,0.05)' }}>
+                  {chevron}
+                  <span className="flex-1 min-w-0 text-[13px] font-semibold text-gray-800 truncate">{n.name}</span>
+                  <span className="text-[10.5px] font-medium text-[#1B3A6B]/60 bg-[#1B3A6B]/[0.06] px-1.5 py-0.5 rounded-full flex-shrink-0">{n.count} שדות</span>
+                </button>
+              );
               if (HIER_VARIANT === 'a2') return (
                 <button type="button" onClick={() => toggleFold(gKey)} aria-expanded={!folded}
                   className="inline-flex items-center gap-1.5 max-w-full px-2.5 py-1 rounded-full bg-[#EEF1F7] border border-[#1B3A6B]/10 text-right hover:bg-[#E5EAF3] transition-colors">
@@ -3464,7 +3503,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                       ))}
                     </div>
                   ) : (
-                    <div className={`${HIER_VARIANT === 'a2' ? 'mr-[13px]' : 'mr-[17px]'} pr-3 border-r-2 border-[#1B3A6B]/10 flex flex-col gap-1.5`}>
+                    <div className={`${HIER_VARIANT === 'a2' ? 'mr-[13px]' : HIER_VARIANT === 'a6' ? 'mr-[16px]' : 'mr-[17px]'} pr-3 border-r-2 border-[#1B3A6B]/10 flex flex-col gap-1.5`}>
                       {kids}
                     </div>
                   ))}
