@@ -3,6 +3,7 @@ import { DesignPage } from './app/pages/DesignPage';
 import { PersonalPage } from './app/pages/PersonalPage';
 import { Catalog } from './app/pages/Catalog';
 import { Edit } from './app/pages/Edit';
+import { useStableCallback } from './app/lib/render';
 import { WhatsNewHost } from './app/whatsNew/WhatsNewHost';
 
 export interface EditDocInfo {
@@ -43,20 +44,22 @@ function App() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
-  const navigate = (path: string) => {
+  const navigate = useStableCallback((path: string) => {
     window.history.pushState({}, '', path);
     setCurrentPath(path);
-  };
+  });
 
-  const navigateToCatalog = (dept: string) => {
+  const navigateToCatalog = useStableCallback((dept: string) => {
     setCatalogInitDept(dept);
     navigate('/catalog');
-  };
+  });
 
-  const navigateToEdit = (doc: EditDocInfo) => {
+  const navigateToEdit = useStableCallback((doc: EditDocInfo) => {
     setEditDocInfo(doc);
     navigate('/edit');
-  };
+  });
+  const openCommandPage = useStableCallback((org: string) => navigateToEdit({ id: org, name: org, status: 'מבצעית', orderNum: '001' }));
+  const openDoc = useStableCallback((doc: { name: string }) => navigateToEdit({ id: doc.name, name: doc.name, status: 'מבצעית', orderNum: '001' }));
 
   // "What's new" pops over whichever screen is open.
   return (
@@ -82,8 +85,8 @@ function App() {
   return <DesignPage
     navigate={navigate}
     onSelectDept={navigateToCatalog}
-    onOpenCommandPage={org => navigateToEdit({ id: org, name: org, status: 'מבצעית', orderNum: '001' })}
-    onOpenDoc={doc => navigateToEdit({ id: doc.name, name: doc.name, status: 'מבצעית', orderNum: '001' })}
+    onOpenCommandPage={openCommandPage}
+    onOpenDoc={openDoc}
   />;
   }
 }

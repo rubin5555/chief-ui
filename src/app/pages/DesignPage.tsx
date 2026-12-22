@@ -3,6 +3,7 @@ import { MainContent } from '../components/MainContent';
 import { TopNavbar } from '../components/TopNavbar';
 import { RightSidebar } from '../components/RightSidebar';
 import { NewDocModal } from './Catalog';
+import { useStableCallback } from '../lib/render';
 
 interface DesignPageProps {
   navigate: (path: string) => void;
@@ -13,6 +14,7 @@ interface DesignPageProps {
 
 export function DesignPage({ navigate, onSelectDept, onOpenCommandPage, onOpenDoc }: DesignPageProps) {
   const [showNewDoc, setShowNewDoc] = useState(false);
+  const openNewDoc = useStableCallback(() => setShowNewDoc(true));
   return (
     <div style={{
       width: '100%',
@@ -25,7 +27,7 @@ export function DesignPage({ navigate, onSelectDept, onOpenCommandPage, onOpenDo
       <TopNavbar showBackArrow={false} isPersonalAreaActive={false} navigate={navigate} />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
         <RightSidebar onSelectDepartment={onSelectDept} onOpenCommandPage={onOpenCommandPage} />
-        <MainContent onOpenDoc={onOpenDoc} onNewDoc={() => setShowNewDoc(true)} />
+        <MainContent onOpenDoc={onOpenDoc} onNewDoc={openNewDoc} />
       </div>
       {showNewDoc && <NewDocModal onClose={() => setShowNewDoc(false)} />}
     </div>

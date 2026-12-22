@@ -1,5 +1,5 @@
 import { Search, FileText, FileEdit, SquarePen, ChevronLeft, Plus, ArrowUpLeft, Upload, Pencil, Copy, RefreshCw, Hash, X, Link2, Folder, ChevronDown, MoreHorizontal } from 'lucide-react';
-import { useState, useRef, useEffect } from 'react';
+import { memo, useState, useRef, useEffect } from 'react';
 import { NewDocModal } from '../pages/Catalog';
 import { EditDocDetailsModal } from '../pages/Edit';
 
@@ -202,7 +202,7 @@ interface MainContentProps {
   onNewDoc?: () => void;
 }
 
-export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
+export const MainContent = memo(function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
   const [query, setQuery]         = useState('');
   const [showDrop, setShowDrop]   = useState(false);
   const [activeIdx, setActiveIdx] = useState(-1);
@@ -538,4 +538,4 @@ export function MainContent({ onOpenDoc, onNewDoc }: MainContentProps) {
     </>
 
   );
-}
+});

@@ -1,5 +1,5 @@
 import { ChevronLeft, Folder, FileText, BookOpen, ArrowRight, FolderPlus, Pencil, FolderOpen, Trash2, X } from 'lucide-react';
-import { useState, useEffect, useRef } from 'react';
+import { memo, useState, useEffect, useRef } from 'react';
 
 interface RightSidebarProps {
   onSelectDepartment?: (dept: string) => void;
@@ -267,7 +267,7 @@ function FolderCard({ node, onRename, onDeleteRequest, onAddSub, onToggleSubs, i
   );
 }
 
-export function RightSidebar({ onSelectDepartment, selectedDepartment, onSelectFolder, onOpenCommandPage }: RightSidebarProps) {
+export const RightSidebar = memo(function RightSidebar({ onSelectDepartment, selectedDepartment, onSelectFolder, onOpenCommandPage }: RightSidebarProps) {
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
   const [activeSection,   setActiveSection]   = useState<string | null>(null);
   const [activeSubItem,   setActiveSubItem]   = useState<string | null>(null);
@@ -594,4 +594,4 @@ export function RightSidebar({ onSelectDepartment, selectedDepartment, onSelectF
       </div>
     </aside>
   );
-}
+});

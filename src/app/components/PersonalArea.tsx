@@ -1,5 +1,6 @@
 import { Info, User, Eye, Send, CheckCircle, Share2, FileText, PenLine, List, Search, Folder, FolderOpen, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, Lock, type LucideIcon} from 'lucide-react';
-import { useState, useRef, useEffect, type ReactNode } from 'react';
+import { Fragment, useState, useRef, useEffect, type ReactNode } from 'react';
+import { MemoBlock } from '../lib/render';
 import { ImportDropdown } from './ImportDropdown';
 import { CustomSelect } from './CustomSelect';
 import { DatePicker } from './DatePicker';
@@ -1357,7 +1358,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
   const subGrid = '28px 1fr 90px 90px';
   const membersGrid = '24px 1fr 90px 72px 44px 28px';
 
-  const MemberRows = ({ members, tagKey, locked }: { members: PermPerson[]; tagKey?: string; locked?: boolean }) => {
+  const renderMemberRows = ({ members, tagKey, locked }: { members: PermPerson[]; tagKey?: string; locked?: boolean }) => {
     const editable = !!tagKey && !locked;
     const grid = editable ? '28px 1fr 90px 72px 28px' : subGrid;
     return (
@@ -1397,7 +1398,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
     );
   };
 
-  const PickRow = ({ id, tag, label, count }: { id: string; tag: PermTag; label: string; count: number }) => {
+  const renderPickRow = ({ id, tag, label, count }: { id: string; tag: PermTag; label: string; count: number }) => {
     const added = inDraft(tag);
     const sel = picked.has(id);
     const open = expanded === id;
@@ -1421,7 +1422,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
             <ChevronDown className={`w-3.5 h-3.5 text-gray-400 transition-transform duration-150 ${open ? 'rotate-180' : ''}`} />
           </div>
         </div>
-        {open && <MemberRows members={tag.members ?? []} />}
+        {open && renderMemberRows({ members: tag.members ?? [] })}
       </div>
     );
   };
@@ -1536,10 +1537,10 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
                     </div>
                     {tab === 'group' && (groups.length === 0
                       ? <div className="px-3 py-8 text-center text-sm text-gray-400">לא נמצאו קבוצות</div>
-                      : groups.map(g => <PickRow key={g.id} id={g.id} tag={groupTag(g)} label={g.name} count={g.members.length} />))}
+                      : groups.map(g => <Fragment key={g.id}>{renderPickRow({ id: g.id, tag: groupTag(g), label: g.name, count: g.members.length })}</Fragment>))}
                     {tab === 'list' && (lists.length === 0
                       ? <div className="px-3 py-8 text-center text-sm text-gray-400">לא נמצאו רשימות</div>
-                      : lists.map(l => <PickRow key={l.id} id={l.id} tag={listTag(l)} label={l.name} count={l.members.length} />))}
+                      : lists.map(l => <Fragment key={l.id}>{renderPickRow({ id: l.id, tag: listTag(l), label: l.name, count: l.members.length })}</Fragment>))}
                   </div>
                   {picked.size > 0 && (
                     <div className="flex-shrink-0 px-4 py-3 border-t border-gray-100 bg-white flex items-center justify-between">
@@ -1624,7 +1625,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
                         </button>
                       )}
                     </div>
-                    {open && <MemberRows members={t.members ?? []} tagKey={k} locked={isRemoved} />}
+                    {open && renderMemberRows({ members: t.members ?? [], tagKey: k, locked: isRemoved })}
                   </div>
                 );
               })}
@@ -1915,7 +1916,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
     setTemplateRows([]); setSelectedTemplateType(null);
     setTTopics([]); setTAppendices([]); setTHasEmphasis(false); setTEmphasis(''); setTemplateName('');
     setTClassification(''); setTClassificationTag(''); setTEffectiveDateTime(nowIso()); setTExpiryDateTime('');
-    setTPermTarget(null); setTPermMenu(null); setTTemplateFields([]); setTDynTarget(null); setTemplateEditMode(false); setTemplateDuplicateMode(false); setTemplateOriginalName(''); setTemplateDirty(false);
+    setTPermTarget(null); setTPermMenu(null); setTTemplateFields([]); setTemplateEditMode(false); setTemplateDuplicateMode(false); setTemplateOriginalName(''); setTemplateDirty(false);
     setTLinkedFields({}); setTDragActive(false); setTDragField(null); setTDropHover(null);
     setTFieldDesigns({}); setTDesignFieldId(null);
   };
@@ -2045,6 +2046,9 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
 
   return (
     <div className="flex-1 overflow-auto px-8 py-6" dir="rtl">
+      {/* The page behind the dialogs: skips renders caused by typing or clicking inside a dialog */}
+      <MemoBlock deps={[hasPermissions, isDeveloper, noPermScenario, activeCard, activeSubTab, pinnedTemplates, deletedTemplates,
+        templateDeptFilter, templateFilterOpen, activeSignatureTab, sigAgafFilter, sigAgafFilterOpen, activeListTab, listDeptFilter, listDeptFilterOpen]}>{() => (
       <div className="max-w-7xl mx-auto">
         <div className="flex gap-6">
           {/* User Profile */}
@@ -2526,6 +2530,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
         </div>
 
       </div>
+      )}</MemoBlock>
 
       {/* Spell Check Install Modal */}
       {showSpellCheckModal && (

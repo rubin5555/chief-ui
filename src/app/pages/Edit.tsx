@@ -1,4 +1,5 @@
-import React, { useState, useRef, useEffect, useCallback } from 'react';
+import React, { memo, useState, useRef, useEffect, useCallback } from 'react';
+import { AutoTextarea, MemoBlock, useStableCallback } from '../lib/render';
 import { createPortal } from 'react-dom';
 import { TopNavbar } from '../components/TopNavbar';
 import {
@@ -184,7 +185,7 @@ function RestoreModal({ onClose }: { onClose: () => void }) {
 
   const countSelected = selected.size;
 
-  const RestoreCircle = ({ checked }: { checked: boolean }) => (
+  const renderRestoreCircle = ({ checked }: { checked: boolean }) => (
     <div className={`flex-shrink-0 flex items-center justify-center rounded-full transition-all ${checked ? 'bg-[#1B3A6B]' : 'border-2 border-gray-300 bg-white'}`}
       style={{ width: 16, height: 16 }}>
       {checked && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
@@ -217,7 +218,7 @@ function RestoreModal({ onClose }: { onClose: () => void }) {
                   <div key={s.id}>
                     <div onClick={() => toggleSelect(s.id)}
                       className={`flex items-center gap-2.5 px-4 py-2.5 cursor-pointer transition-colors ${checked ? 'bg-blue-50' : 'hover:bg-gray-50'}`}>
-                      <RestoreCircle checked={checked} />
+                      {renderRestoreCircle({ checked })}
                       <div className="flex items-baseline gap-1.5 text-sm text-right flex-1">
                         <span className="font-bold text-gray-400 text-xs">{s.label}</span>
                         <span className={checked ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}>{s.title}</span>
@@ -228,7 +229,7 @@ function RestoreModal({ onClose }: { onClose: () => void }) {
                       return (
                         <div key={child.id} onClick={() => toggleSelect(child.id)}
                           className={`flex items-center gap-2.5 pr-8 pl-4 py-2 cursor-pointer transition-colors ${childChecked ? 'bg-blue-50' : checked ? 'bg-blue-50/40' : 'hover:bg-gray-50'}`}>
-                          <RestoreCircle checked={childChecked} />
+                          {renderRestoreCircle({ checked: childChecked })}
                           <div className="flex items-baseline gap-1.5 text-sm text-right flex-1">
                             <span className="font-semibold text-gray-400 text-xs">{child.label}</span>
                             <span className={childChecked ? 'text-[#1B3A6B] font-medium' : 'text-gray-500'}>{child.title}</span>
@@ -545,7 +546,7 @@ function DocHeaderField({
   );
 }
 
-function DocHeader({ readOnly }: { readOnly?: boolean }) {
+const DocHeader = memo(function DocHeader({ readOnly }: { readOnly?: boolean }) {
   const [from,     setFrom]     = useState('');
   const [tazach,   setTazach]   = useState('2026(06)221047');
   const [to,       setTo]       = useState('');
@@ -580,7 +581,7 @@ function DocHeader({ readOnly }: { readOnly?: boolean }) {
       </div>
     </div>
   );
-}
+});
 
 // ── Color utilities ──────────────────────────────────────────────────
 function hsvToRgb(h: number, s: number, v: number): [number, number, number] {
@@ -962,7 +963,7 @@ function SectionTableView({
                       minWidth: 60,
                       background: activeCell?.row === ri && activeCell?.col === ci ? '#eff6ff' : 'white',
                     }}>
-                    <textarea
+                    <AutoTextarea
                       value={cell}
                       onChange={e => onCellChange(ri, ci, e.target.value)}
                       onFocus={() => onFocusCell(ri, ci)}
@@ -973,7 +974,6 @@ function SectionTableView({
                         border: 'none', outline: 'none', resize: 'none', background: 'transparent',
                         fontFamily: 'inherit', lineHeight: 1.6, overflow: 'hidden', display: 'block',
                       }}
-                      ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
                       onInput={e => { const t = e.target as HTMLTextAreaElement; t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }}
                     />
                   </td>
@@ -1122,7 +1122,7 @@ function SectionTableView({
   );
 }
 
-function DocToolbar() {
+const DocToolbar = memo(function DocToolbar() {
   const [indentLevel, setIndentLevel] = useState(0);
   const [tablePickerOpen, setTablePickerOpen] = useState(false);
   const [tablePickerPos, setTablePickerPos] = useState<{ top: number; left: number } | null>(null);
@@ -1688,7 +1688,7 @@ function DocToolbar() {
 
     </div>
   );
-}
+});
 
 interface EditProps {
   navigate: (path: string) => void;
@@ -1842,7 +1842,7 @@ function ImportDocModal({ onClose, onImport }: {
     });
   };
 
-  const ImportCheckbox = ({ checked }: { checked: boolean }) => (
+  const renderImportCheckbox = ({ checked }: { checked: boolean }) => (
     <div className={`flex-shrink-0 flex items-center justify-center rounded-md transition-all ${checked ? 'bg-[#1B3A6B]' : 'border-2 border-gray-300 bg-white'}`}
       style={{ width: 16, height: 16 }}>
       {checked && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
@@ -1964,7 +1964,7 @@ function ImportDocModal({ onClose, onImport }: {
                   return (
                     <div key={s.id} onClick={() => toggleSection(s.id)}
                       className={`flex items-center gap-2.5 px-4 py-2.5 cursor-pointer transition-colors ${checked ? 'bg-blue-50' : 'hover:bg-gray-50'}`}>
-                      <ImportCheckbox checked={checked} />
+                      {renderImportCheckbox({ checked })}
                       <div className="flex items-baseline gap-1.5 text-sm text-right flex-1">
                         <span className="font-bold text-gray-400 text-xs">{s.label}</span>
                         <span className={checked ? 'text-[#1B3A6B] font-medium' : 'text-gray-700'}>{s.title}</span>
@@ -2170,7 +2170,7 @@ function AmazonSelector({ entityType, entityName, onChangeType, onChangeName }: 
 
   const names = entityType ? (EDIT_AMAZON_ENTITIES[entityType] ?? []) : [];
 
-  const DropBtn = ({ label, open, onClick }: { label: string; open: boolean; onClick: () => void }) => (
+  const renderDropBtn = ({ label, open, onClick }: { label: string; open: boolean; onClick: () => void }) => (
     <button type="button" onClick={onClick}
       className="w-full flex items-center justify-between px-3 py-2 text-sm rounded-lg border border-gray-200 bg-white hover:border-gray-300 focus:outline-none transition-colors"
       style={{ color: label ? '#374151' : '#9ca3af' }}>
@@ -2185,7 +2185,7 @@ function AmazonSelector({ entityType, entityName, onChangeType, onChangeName }: 
       <div className="flex gap-2">
         {/* Type selector */}
         <div ref={typeRef} className="relative flex-1">
-          <DropBtn label={entityType || 'פרויקט'} open={openType} onClick={() => { setOpenType(o => !o); setOpenName(false); }} />
+          {renderDropBtn({ label: entityType || 'פרויקט', open: openType, onClick: () => { setOpenType(o => !o); setOpenName(false); } })}
           {openType && (
             <div className="absolute top-full mt-1 right-0 left-0 bg-white rounded-xl shadow-lg border border-gray-100 z-10 py-1">
               {Object.keys(EDIT_AMAZON_ENTITIES).map(opt => (
@@ -2201,7 +2201,7 @@ function AmazonSelector({ entityType, entityName, onChangeType, onChangeName }: 
         </div>
         {/* Name selector */}
         <div ref={nameRef} className="relative flex-1">
-          <DropBtn label={entityName || 'בחר שם'} open={openName} onClick={() => { setOpenName(o => !o); setOpenType(false); }} />
+          {renderDropBtn({ label: entityName || 'בחר שם', open: openName, onClick: () => { setOpenName(o => !o); setOpenType(false); } })}
           {openName && (
             <div className="absolute top-full mt-1 right-0 left-0 bg-white rounded-xl shadow-lg border border-gray-100 z-10 py-1 max-h-48 overflow-y-auto">
               {names.map(opt => (
@@ -3837,6 +3837,15 @@ export function Edit({ navigate, doc }: EditProps) {
     setSectionMenu({ x: rect.left, y: flipped ? window.innerHeight - rect.top + 4 : rect.bottom + 4, flipped, actions });
   };
 
+  // Stable identities, so the memoized TopNavbar skips renders it isn't part of
+  const toggleFilterPanel = useStableCallback(() => setShowFilterPanel(p => !p));
+  const openEditDoc = useStableCallback(() => setShowEditDocModal(true));
+  const openDuplicate = useStableCallback(() => setShowDuplicateModal(true));
+  const clearPermTrigger = useStableCallback(() => setPermTrigger(null));
+  const openIssueUpdate = useStableCallback(() => setShowIssueUpdateModal(true));
+  const openIssueNew = useStableCallback(() => setShowIssueNewModal(true));
+  const startComparison = useStableCallback((v: { label: string }) => { setComparisonVersionLabel(v.label); setComparisonNavIndex(1); setComparisonMode(true); });
+
   const openEmphasisMenu = (e: React.MouseEvent) => {
     e.stopPropagation();
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
@@ -3854,17 +3863,17 @@ export function Edit({ navigate, doc }: EditProps) {
       backgroundAttachment: 'fixed',
     }} dir="rtl">
       <TopNavbar showBackArrow={true} isPersonalAreaActive={false} navigate={navigate} showDocActions={true}
-        onFilterClick={() => setShowFilterPanel(p => !p)}
-        onEditDocClick={() => setShowEditDocModal(true)}
-        onDuplicateClick={() => setShowDuplicateModal(true)}
+        onFilterClick={toggleFilterPanel}
+        onEditDocClick={openEditDoc}
+        onDuplicateClick={openDuplicate}
         onZoomChange={setDocZoom}
         onDocSearch={setDocSearchQuery}
         permTrigger={permTrigger}
-        onPermTriggerUsed={() => setPermTrigger(null)}
+        onPermTriggerUsed={clearPermTrigger}
         docStatus={docStatus}
-        onIssueUpdate={() => setShowIssueUpdateModal(true)}
-        onIssueNew={() => setShowIssueNewModal(true)}
-        onStartComparison={(v) => { setComparisonVersionLabel(v.label); setComparisonNavIndex(1); setComparisonMode(true); }} />
+        onIssueUpdate={openIssueUpdate}
+        onIssueNew={openIssueNew}
+        onStartComparison={startComparison} />
       {showFilterPanel && <FilterPanel onClose={closeFilterPanel} appliedFilters={activeFilters} onApply={setActiveFilters} />}
 
       {/* Confirm save-as-latest modal */}
@@ -4124,7 +4133,9 @@ export function Edit({ navigate, doc }: EditProps) {
             {/* Topic list */}
             <div className="flex flex-col gap-1">
               {sections.map((section, sIdx) => (
-                <div key={section.id}
+                <MemoBlock key={section.id} deps={[section, sIdx, isReadOnly, isDistributedDoc, expandedTopics.has(section.id),
+                  editingNewId === section.id, renamingId, dragIdx, dragOverIdx, dragChildKey, dragChildOverIdx, dragSubKey, dragSubOverIdx]}>{() => (
+                <div
                   onDragOver={e => handleDragOver(e, sIdx)}
                   onDrop={e => handleDrop(e, sIdx)}
                   style={{
@@ -4310,6 +4321,7 @@ export function Edit({ navigate, doc }: EditProps) {
                     </div>
                   )}
                 </div>
+                )}</MemoBlock>
               ))}
             </div>
 
@@ -4429,10 +4441,9 @@ export function Edit({ navigate, doc }: EditProps) {
                         </button>
                       </div>
                     </div>
-                    <textarea
+                    <AutoTextarea
                       value={emphasisText}
                       onChange={e => { setEmphasisText(e.target.value); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }}
-                      ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
                       placeholder="הזן דגשים לכתיבת המסמך..."
                       dir="rtl"
                       rows={3}
@@ -4545,11 +4556,10 @@ export function Edit({ navigate, doc }: EditProps) {
                           </div>
                         )}
                         {signatures.map((sig, idx) => (
-                          <textarea
+                          <AutoTextarea
                             key={idx}
                             value={sig}
                             onChange={e => { const v = e.target.value; setSignatures(prev => prev.map((s, i) => i === idx ? v : s)); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; if (v.trim()) setSigSectionRequired(false); }}
-                            ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
                             placeholder={SIG_PLACEHOLDER}
                             dir="rtl"
                             style={{
@@ -4589,9 +4599,8 @@ export function Edit({ navigate, doc }: EditProps) {
                       </div>
                     ) : (
                       <>
-                      <textarea
+                      <AutoTextarea
                         value={section.content ?? ''}
-                        ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
                         onChange={e => { updateTopicContent(section.id, e.target.value); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }}
                         onFocus={e => { setActiveSectionId(section.id); activeTextareaRef.current = e.target; setActiveContentRef.current = (v: string) => updateTopicContent(section.id, v); }}
                         placeholder="מלל קבוע לנושא (אופציונלי)..."
@@ -4610,7 +4619,7 @@ export function Edit({ navigate, doc }: EditProps) {
                           {(sectionFootnotes[section.id] ?? []).map((fn, i) => (
                             <div key={fn.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, marginBottom: 3, direction: 'rtl' }}>
                               <span style={{ fontSize: 11, fontWeight: 700, color: '#374151', flexShrink: 0, verticalAlign: 'super', lineHeight: 1 }}>{SUPERSCRIPT_NUMS[i]}</span>
-                              <textarea value={fn.text} onChange={e => { const v = e.target.value; setSectionFootnotes(prev => ({ ...prev, [section.id]: prev[section.id].map((f, j) => j === i ? { ...f, text: v } : f) })); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }} ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }} placeholder="הזן את תוכן ההערה..." dir="rtl" rows={1} style={{ flex: 1, fontSize: 10, color: '#374151', resize: 'none', border: 'none', outline: 'none', background: 'transparent', fontFamily: 'inherit', lineHeight: 1.6, overflow: 'hidden' }} className="placeholder-gray-300" />
+                              <AutoTextarea value={fn.text} onChange={e => { const v = e.target.value; setSectionFootnotes(prev => ({ ...prev, [section.id]: prev[section.id].map((f, j) => j === i ? { ...f, text: v } : f) })); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }} placeholder="הזן את תוכן ההערה..." dir="rtl" rows={1} style={{ flex: 1, fontSize: 10, color: '#374151', resize: 'none', border: 'none', outline: 'none', background: 'transparent', fontFamily: 'inherit', lineHeight: 1.6, overflow: 'hidden' }} className="placeholder-gray-300" />
                               <button onClick={() => setSectionFootnotes(prev => ({ ...prev, [section.id]: prev[section.id].filter((_, j) => j !== i) }))} style={{ color: '#9ca3af', cursor: 'pointer', background: 'none', border: 'none', padding: 2, flexShrink: 0, marginTop: 2 }}>
                                 <X className="w-3 h-3" />
                               </button>
@@ -4626,8 +4635,17 @@ export function Edit({ navigate, doc }: EditProps) {
                       secCounter++;
                       const secNum = secCounter;
                       const childMatch = sq && (child.title?.toLowerCase().includes(sq) || child.content?.toLowerCase().includes(sq));
+                      // everything the block below reads for this section and its sub-sections
+                      const blockDeps = [section.id, child, secNum, childMatch, sq, isReadOnly, isDistributedDoc,
+                        ...[child.id, ...(child.children ?? []).map(sb => sb.id)].flatMap(id => [
+                          hiddenSections.has(id), classifiedSections.has(id), revertedSections.has(id), changedSections.has(id),
+                          unreadChats.has(id), openChat?.id === id, childSectionStatuses[id], sectionInstructions[id],
+                          sectionFiles[id], sectionFootnotes[id], sectionTables[id],
+                          activeTableCell?.sectionId === id ? activeTableCell : null,
+                        ])];
                       return (
-                      <div key={child.id} data-page-box="" style={{ marginBottom: '5mm', borderRadius: 8, outline: childMatch ? '2px solid #fbbf24' : 'none', outlineOffset: 2 }}>
+                      <MemoBlock key={child.id} deps={blockDeps}>{() => (
+                      <div data-page-box="" style={{ marginBottom: '5mm', borderRadius: 8, outline: childMatch ? '2px solid #fbbf24' : 'none', outlineOffset: 2 }}>
 
                         {/* Section header row: number + title + action icons */}
                         <div style={{ display: 'flex', alignItems: 'center', gap: '0.35em', marginBottom: '5px', direction: 'rtl' }}>
@@ -4769,9 +4787,8 @@ export function Edit({ navigate, doc }: EditProps) {
                               position: 'relative', borderRadius: 12, background: '#f9fafb',
                               border: '1px solid #f1f5f9', overflow: 'hidden',
                             }} className="focus-within:border-gray-300 transition-colors">
-                              <textarea
+                              <AutoTextarea
                                 value={child.content ?? ''}
-                                ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
                                 onChange={e => { updateSectionContent(section.id, child.id, e.target.value); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }}
                                 onFocus={() => setActiveSectionId(child.id)}
                                 placeholder="מלל קבוע לסעיף (אופציונלי)..."
@@ -4805,9 +4822,8 @@ export function Edit({ navigate, doc }: EditProps) {
                             borderRadius: 12, background: '#f9fafb',
                             border: '1px solid #f1f5f9', overflow: 'hidden',
                           }} className="focus-within:border-gray-300 transition-colors">
-                            <textarea
+                            <AutoTextarea
                               value={child.content ?? ''}
-                              ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
                               onChange={e => { updateSectionContent(section.id, child.id, e.target.value); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }}
                               onFocus={e => { setActiveSectionId(child.id); activeTextareaRef.current = e.target; setActiveContentRef.current = (v: string) => updateSectionContent(section.id, child.id, v); }}
                               placeholder="מלל קבוע לסעיף (אופציונלי)..."
@@ -4826,7 +4842,7 @@ export function Edit({ navigate, doc }: EditProps) {
                                 {(sectionFootnotes[child.id] ?? []).map((fn, i) => (
                                   <div key={fn.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, marginBottom: 3, direction: 'rtl' }}>
                                     <span style={{ fontSize: 11, fontWeight: 700, color: '#374151', flexShrink: 0, verticalAlign: 'super', lineHeight: 1 }}>{SUPERSCRIPT_NUMS[i]}</span>
-                                    <textarea value={fn.text} onChange={e => { const v = e.target.value; setSectionFootnotes(prev => ({ ...prev, [child.id]: prev[child.id].map((f, j) => j === i ? { ...f, text: v } : f) })); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }} ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }} placeholder="הזן את תוכן ההערה..." dir="rtl" rows={1} style={{ flex: 1, fontSize: 10, color: '#374151', resize: 'none', border: 'none', outline: 'none', background: 'transparent', fontFamily: 'inherit', lineHeight: 1.6, overflow: 'hidden' }} className="placeholder-gray-300" />
+                                    <AutoTextarea value={fn.text} onChange={e => { const v = e.target.value; setSectionFootnotes(prev => ({ ...prev, [child.id]: prev[child.id].map((f, j) => j === i ? { ...f, text: v } : f) })); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }} placeholder="הזן את תוכן ההערה..." dir="rtl" rows={1} style={{ flex: 1, fontSize: 10, color: '#374151', resize: 'none', border: 'none', outline: 'none', background: 'transparent', fontFamily: 'inherit', lineHeight: 1.6, overflow: 'hidden' }} className="placeholder-gray-300" />
                                     <button onClick={() => setSectionFootnotes(prev => ({ ...prev, [child.id]: prev[child.id].filter((_, j) => j !== i) }))} style={{ color: '#9ca3af', cursor: 'pointer', background: 'none', border: 'none', padding: 2, flexShrink: 0, marginTop: 2 }}>
                                       <X className="w-3 h-3" />
                                     </button>
@@ -4962,9 +4978,8 @@ export function Edit({ navigate, doc }: EditProps) {
                             </div>
                             {/* Sub-section content box */}
                             <div>
-                              <textarea
+                              <AutoTextarea
                                 value={sub.content ?? ''}
-                                ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }}
                                 onChange={e => { updateSubContent(section.id, child.id, sub.id, e.target.value); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }}
                                 onFocus={e => { setActiveSectionId(sub.id); activeTextareaRef.current = e.target; setActiveContentRef.current = (v: string) => updateSubContent(section.id, child.id, sub.id, v); }}
                                 placeholder="מלל קבוע (אופציונלי)..."
@@ -5001,7 +5016,7 @@ export function Edit({ navigate, doc }: EditProps) {
                                   {(sectionFootnotes[sub.id] ?? []).map((fn, i) => (
                                     <div key={fn.id} style={{ display: 'flex', alignItems: 'flex-start', gap: 6, marginBottom: 3, direction: 'rtl' }}>
                                       <span style={{ fontSize: 11, fontWeight: 700, color: '#374151', flexShrink: 0, verticalAlign: 'super', lineHeight: 1 }}>{SUPERSCRIPT_NUMS[i]}</span>
-                                      <textarea value={fn.text} onChange={e => { const v = e.target.value; setSectionFootnotes(prev => ({ ...prev, [sub.id]: prev[sub.id].map((f, j) => j === i ? { ...f, text: v } : f) })); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }} ref={el => { if (el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; } }} placeholder="הזן את תוכן ההערה..." dir="rtl" rows={1} style={{ flex: 1, fontSize: 10, color: '#374151', resize: 'none', border: 'none', outline: 'none', background: 'transparent', fontFamily: 'inherit', lineHeight: 1.6, overflow: 'hidden' }} className="placeholder-gray-300" />
+                                      <AutoTextarea value={fn.text} onChange={e => { const v = e.target.value; setSectionFootnotes(prev => ({ ...prev, [sub.id]: prev[sub.id].map((f, j) => j === i ? { ...f, text: v } : f) })); e.target.style.height = 'auto'; e.target.style.height = e.target.scrollHeight + 'px'; }} placeholder="הזן את תוכן ההערה..." dir="rtl" rows={1} style={{ flex: 1, fontSize: 10, color: '#374151', resize: 'none', border: 'none', outline: 'none', background: 'transparent', fontFamily: 'inherit', lineHeight: 1.6, overflow: 'hidden' }} className="placeholder-gray-300" />
                                       <button onClick={() => setSectionFootnotes(prev => ({ ...prev, [sub.id]: prev[sub.id].filter((_, j) => j !== i) }))} style={{ color: '#9ca3af', cursor: 'pointer', background: 'none', border: 'none', padding: 2, flexShrink: 0, marginTop: 2 }}>
                                         <X className="w-3 h-3" />
                                       </button>
@@ -5026,6 +5041,7 @@ export function Edit({ navigate, doc }: EditProps) {
                           </div>
                         ))}
                       </div>
+                      )}</MemoBlock>
                       );
                     })}
                   </div>

@@ -32,7 +32,7 @@ function PdfIcon() {
     </svg>
   );
 }
-import React, { useState, useRef, useEffect } from 'react';
+import React, { memo, useState, useRef, useEffect } from 'react';
 import { DocPermissionsModal } from './DocPermissionsModal';
 export { DocPermissionsModal };
 
@@ -63,7 +63,7 @@ interface TopNavbarProps {
 
 type DropPos = { top: number; left: number };
 
-export function TopNavbar({ showBackArrow = false, isPersonalAreaActive = false, navigate, showDocActions = false, docHeader = null, onFilterClick, onEditDocClick, onDuplicateClick, onZoomChange, onDocSearch, permTrigger, onPermTriggerUsed, docStatus, onIssueUpdate, onIssueNew, onStartComparison }: TopNavbarProps) {
+export const TopNavbar = memo(function TopNavbar({ showBackArrow = false, isPersonalAreaActive = false, navigate, showDocActions = false, docHeader = null, onFilterClick, onEditDocClick, onDuplicateClick, onZoomChange, onDocSearch, permTrigger, onPermTriggerUsed, docStatus, onIssueUpdate, onIssueNew, onStartComparison }: TopNavbarProps) {
   const [realityMode, setRealityMode] = useState('מציאות');
   const [showDropdown, setShowDropdown] = useState(false);
   const [activeIcon, setActiveIcon] = useState<string | null>(null);
@@ -756,4 +756,4 @@ export function TopNavbar({ showBackArrow = false, isPersonalAreaActive = false,
       )}
     </>
   );
-}
+});

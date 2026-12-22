@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react';
+import { MemoBlock, useStableCallback } from '../lib/render';
 import { TopNavbar, DocPermissionsModal } from '../components/TopNavbar';
 import { ApprovalRoundModal, ShareDocModal, EditDocDetailsModal } from './Edit';
 import { RightSidebar } from '../components/RightSidebar';
@@ -543,7 +544,7 @@ function DocHierarchyModal({ doc, onClose }: { doc: Doc; onClose: () => void }) 
   const pickMain = (d: Doc) => { setMainDoc(d); setSearch(''); setShowResults(false); };
 
   /* ── shared sub-components ── */
-  const DocCard = ({ d, badge, onRemove }: { d: Doc; badge: string; badgeColor?: string; onRemove?: () => void }) => (
+  const renderDocCard = ({ d, badge, onRemove }: { d: Doc; badge: string; badgeColor?: string; onRemove?: () => void }) => (
     <div className="flex items-center gap-3 px-4 py-3 rounded-xl border-2"
       style={{ borderColor: '#1B3A6B', background: '#f0f4ff' }}>
       <FileText className="w-5 h-5 flex-shrink-0" style={{ color: '#1B3A6B' }} />
@@ -561,7 +562,7 @@ function DocHierarchyModal({ doc, onClose }: { doc: Doc; onClose: () => void }) 
     </div>
   );
 
-  const SearchBox = ({ placeholder }: { placeholder: string }) => (
+  const renderSearchBox = ({ placeholder }: { placeholder: string }) => (
     <div ref={searchRef} className="relative">
       <div className="flex items-center gap-2 px-3 py-2.5 rounded-xl border border-gray-200 bg-white focus-within:border-[#1B3A6B] transition-colors">
         <Search className="w-4 h-4 text-gray-400 flex-shrink-0" />
@@ -633,7 +634,7 @@ function DocHierarchyModal({ doc, onClose }: { doc: Doc; onClose: () => void }) 
             /* Add companions */
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold text-gray-500">מסמכים נלווים</span>
-              <SearchBox placeholder="חיפוש לפי שם מסמך או מס׳ פקודה..." />
+              {renderSearchBox({ placeholder: 'חיפוש לפי שם מסמך או מס׳ פקודה...' })}
               {companions.length > 0 && (
                 <div className="flex flex-col gap-1.5 mt-1">
                   {companions.map(c => (
@@ -660,10 +661,10 @@ function DocHierarchyModal({ doc, onClose }: { doc: Doc; onClose: () => void }) 
             <div className="flex flex-col gap-2">
               <span className="text-xs font-semibold text-gray-500">מסמך ראשי לחיבור</span>
               {mainDoc ? (
-                <DocCard d={mainDoc} badge="ראשי" onRemove={() => setMainDoc(null)} />
+                renderDocCard({ d: mainDoc, badge: 'ראשי', onRemove: () => setMainDoc(null) })
               ) : (
                 <>
-                  <SearchBox placeholder="חיפוש מסמך ראשי לפי שם או מס׳ פקודה..." />
+                  {renderSearchBox({ placeholder: 'חיפוש מסמך ראשי לפי שם או מס׳ פקודה...' })}
                   <p className="text-xs text-gray-400 text-center py-3">חפש ובחר את המסמך הראשי שאליו יחובר המסמך הנוכחי</p>
                 </>
               )}
@@ -1999,13 +2000,19 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
     });
   };
 
-  useEffect(() => {
+  // Resets run during render, not in effects: the screen commits once instead of painting stale rows first.
+  const scope = `${tab}|${department}`;
+  const [prevScope, setPrevScope] = useState(scope);
+  if (scope !== prevScope) {
+    setPrevScope(scope);
     setPage(1); setSearch('');
     setTemplateFilter([]); setStatusFilter([]); setDeptFilter([]);
     setOrgFilter([]); setDateFrom(''); setDateTo('');
     setDistSubFilter('כל המסמכים');
-  }, [tab, department]);
-  useEffect(() => { setPage(1); }, [search, templateFilter, statusFilter, deptFilter, orgFilter, dateFrom, dateTo]);
+  }
+  const filterKey = JSON.stringify([search, templateFilter, statusFilter, deptFilter, orgFilter, dateFrom, dateTo]);
+  const [prevFilterKey, setPrevFilterKey] = useState(filterKey);
+  if (filterKey !== prevFilterKey) { setPrevFilterKey(filterKey); setPage(1); }
 
   useEffect(() => {
     if (!menuRow) return;
@@ -2266,7 +2273,8 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
             const isExpanded = expandedRows.has(doc.id);
             const hasChildren = !!(doc.children?.length);
             return (
-              <div key={doc.id}>
+              <MemoBlock key={doc.id} deps={[doc, isExpanded, tab, isAllDocs, gridCols, colGap, onEditDoc]}>{() => (
+              <div>
                 {/* Main row */}
                 <div className="group grid items-center px-4 py-3 rounded-xl transition-colors hover:bg-gray-50 cursor-pointer"
                   style={{ borderBottom: isExpanded ? 'none' : '1px solid #f5f5f5', gridTemplateColumns: gridCols, columnGap: colGap }}
@@ -2376,6 +2384,7 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
                   </div>
                 )}
               </div>
+              )}</MemoBlock>
             );
           })}
         </div>
@@ -2530,6 +2539,14 @@ export function Catalog({ navigate, initialDept, onEditDoc }: CatalogProps) {
   const [selectedEnvFolder,  setSelectedEnvFolder]  = useState<string | null>(null);
   const [selectedEnvDept,    setSelectedEnvDept]    = useState<string | null>(null);
 
+  // Stable identities, so the memoized RightSidebar and rows skip renders they aren't part of
+  const selectDept = useStableCallback((dept: string) => { setSelectedDept(dept); setSelectedFolder(null); setSelectedFolderSub(null); setSelectedEnvFolder(null); setSelectedEnvDept(null); setActiveTab('distributed'); setShowTrash(false); });
+  const selectFolder = useStableCallback((dept: string, folder: string | null, sub?: string | null) => {
+    if (dept === 'כל המסמכים') { setSelectedEnvFolder(folder); setSelectedEnvDept(sub ?? null); }
+    else { setSelectedFolder(folder); setSelectedFolderSub(sub ?? null); }
+  });
+  const openCommandPage = useStableCallback((org: string) => onEditDoc?.({ id: org, name: org, status: 'מבצעית', orderNum: '001' }));
+
   return (
     <div className="w-full h-screen flex flex-col" dir="rtl"
       style={{
@@ -2539,13 +2556,10 @@ export function Catalog({ navigate, initialDept, onEditDoc }: CatalogProps) {
       <TopNavbar showBackArrow={true} isPersonalAreaActive={false} navigate={navigate} />
       <div className="flex flex-1 overflow-hidden">
         <RightSidebar
-          onSelectDepartment={dept => { setSelectedDept(dept); setSelectedFolder(null); setSelectedFolderSub(null); setSelectedEnvFolder(null); setSelectedEnvDept(null); setActiveTab('distributed'); setShowTrash(false); }}
+          onSelectDepartment={selectDept}
           selectedDepartment={selectedDept}
-          onSelectFolder={(dept, folder, sub) => {
-            if (dept === 'כל המסמכים') { setSelectedEnvFolder(folder); setSelectedEnvDept(sub ?? null); }
-            else { setSelectedFolder(folder); setSelectedFolderSub(sub ?? null); }
-          }}
-          onOpenCommandPage={org => onEditDoc?.({ id: org, name: org, status: 'מבצעית', orderNum: '001' })}
+          onSelectFolder={selectFolder}
+          onOpenCommandPage={openCommandPage}
         />
         {showTrash ? (
           <TrashCatalog onBack={() => setShowTrash(false)} />
