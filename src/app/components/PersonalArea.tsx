@@ -1501,7 +1501,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
                       </button>
                     ))}
                   </div>
-                  <NetworkResults query={q} people={peopleResults}
+                  <NetworkResults control="plus" query={q} people={peopleResults}
                     isSelected={p => inDraft(personTag(p))}
                     onToggle={p => inDraft(personTag(p)) ? remove(personTag(p)) : add([personTag(p)])} />
                 </>
@@ -3740,7 +3740,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                           </button>
                         ))}
                       </div>
-                      <NetworkResults query={listSearchQuery}
+                      <NetworkResults control="plus" query={listSearchQuery}
                         people={NETWORK_PEOPLE.filter(p => p.network === listSearchNetworkFilter && (p.name.includes(listSearchQuery) || p.idNumber.includes(listSearchQuery)))}
                         isSelected={p => listMembers.some(m => m.id === p.id)}
                         onToggle={({ id, name, idNumber, environment, networkLabel }) => {
