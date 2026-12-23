@@ -16,7 +16,7 @@ import {
   Search, SlidersHorizontal, ArrowRight, ArrowUp, ArrowDown, ArrowLeft,
   TableCellsMerge, TableCellsSplit, SplitSquareVertical, SplitSquareHorizontal, Settings, Settings2,
   Clock, CheckCircle2, AlertCircle, AlertTriangle, PenLine, Minus, GripHorizontal, Copy, MessageSquareOff, Loader2, RefreshCw,
-  CalendarDays,
+  CalendarDays, GitCompare,
 } from 'lucide-react';
 import type { EditDocInfo } from '../../App';
 import { DistributeConfirmModal, getOverwrittenDrafts } from '../components/DistributeConfirmModal';
@@ -2633,6 +2633,7 @@ function ViduyKabalahModal({ onClose, onSend }: { onClose: () => void; onSend: (
 const ROUND_STAGE_AREA_H = 252;
 const ROUND_NOTE_H = 72;
 const ROUND_SIG_H = 72;
+const ROUND_COMPARE_ROW_H = 70; // "compare to previous draft" row + its gap
 
 export type StageApproval = { name: string; signatureData: string | null; note: string; at: string };
 
@@ -2686,7 +2687,7 @@ function RoundConfirm({ icon, iconBg, title, text, children, cancelLabel = 'בי
   );
 }
 
-export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDistribute, orderNum = '001', updateNum = '1', canEditRound = false, onEditRound, stages = MOCK_ROUND_STAGES, initialApprovals = {} }: {
+export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDistribute, orderNum = '001', updateNum = '1', canEditRound = false, onEditRound, onComparePrevious, stages = MOCK_ROUND_STAGES, initialApprovals = {} }: {
   onClose: () => void;
   onApprove: (sig: ApproverSig, stageIdx: number, approval: StageApproval) => void;
   /** The round's stages, as set up when the round was created. */
@@ -2702,6 +2703,8 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
   canEditRound?: boolean;
   /** Called after the editor confirms that editing the round resets all approvals. */
   onEditRound?: () => void;
+  /** Opens version comparison against the previous draft (version already chosen). */
+  onComparePrevious?: () => void;
 }) {
   const approverStages = stages.filter(s => s.type === 'approver');
   const hmlStages = stages.filter(s => s.type === 'hml');
@@ -2830,6 +2833,19 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
             <div className="text-xs text-gray-700"><span className="text-gray-500">מורשים לאשר: </span>{selected.users.join(', ')}</div>
           )}
         </div>
+
+        {/* Review the changes before signing: opens comparison to the previous draft */}
+        {editable && onComparePrevious && (
+          <button onClick={onComparePrevious}
+            className="group flex items-center gap-3 text-right rounded-xl border border-gray-200 px-4 py-2.5 hover:bg-gray-50 transition-colors">
+            <GitCompare className="w-4 h-4 text-[#1B3A6B] flex-shrink-0" />
+            <span className="flex-1 flex flex-col">
+              <span className="text-xs font-semibold text-[#1B3A6B]">השוואה לטיוטה קודמת</span>
+              <span className="text-[11px] text-gray-500">כדאי לעבור על השינויים לפני החתימה</span>
+            </span>
+            <ChevronLeft className="w-4 h-4 text-gray-400 group-hover:text-[#1B3A6B] transition-colors" />
+          </button>
+        )}
 
         {/* Signature */}
         {editable ? (
@@ -2979,7 +2995,7 @@ export function ApprovalRoundModal({ onClose, onApprove, onReject, docName, onDi
           </div>
 
           {/* Stage area: fixed height so the dialog keeps its size */}
-          <div style={{ height: ROUND_STAGE_AREA_H }}>{renderStage()}</div>
+          <div style={{ height: ROUND_STAGE_AREA_H + (onComparePrevious ? ROUND_COMPARE_ROW_H : 0) }}>{renderStage()}</div>
         </div>
 
         {renderFooter()}
@@ -3689,6 +3705,7 @@ export function Edit({ navigate, doc }: EditProps) {
   const [sourceSystemsContext, setSourceSystemsContext] = useState<'doc' | string>('doc');
   const [comparisonMode, setComparisonMode] = useState(false);
   const [comparisonVersionLabel, setComparisonVersionLabel] = useState('');
+  const [comparisonFromRound, setComparisonFromRound] = useState(false);
   const [comparisonNavIndex, setComparisonNavIndex] = useState(1);
   const [hideDeleted, setHideDeleted] = useState(false);
   const [showHighlight, setShowHighlight] = useState(false);
@@ -3864,7 +3881,7 @@ export function Edit({ navigate, doc }: EditProps) {
         docStatus={docStatus}
         onIssueUpdate={() => setShowIssueUpdateModal(true)}
         onIssueNew={() => setShowIssueNewModal(true)}
-        onStartComparison={(v) => { setComparisonVersionLabel(v.label); setComparisonNavIndex(1); setComparisonMode(true); }} />
+        onStartComparison={(v) => { setComparisonFromRound(false); setComparisonVersionLabel(v.label); setComparisonNavIndex(1); setComparisonMode(true); }} />
       {showFilterPanel && <FilterPanel onClose={closeFilterPanel} appliedFilters={activeFilters} onApply={setActiveFilters} />}
 
       {/* Confirm save-as-latest modal */}
@@ -3971,7 +3988,7 @@ export function Edit({ navigate, doc }: EditProps) {
             style={{ width: '230mm', background: '#DBEAFE' }}>
             {/* Version label */}
             <span className="text-xs font-semibold whitespace-nowrap" style={{ color: '#1B3A6B' }}>
-              השוואה ל{comparisonVersionLabel} בסטטוס מבצעית
+              {comparisonFromRound ? 'השוואה לטיוטה הקודמת' : `השוואה ל${comparisonVersionLabel} בסטטוס מבצעית`}
             </span>
             {/* Controls */}
             <div className="flex items-center gap-2 flex-shrink-0">
@@ -4012,6 +4029,16 @@ export function Edit({ navigate, doc }: EditProps) {
               </div>
               {/* Divider */}
               <div className="w-px h-4" style={{ background: '#93C5FD' }} />
+              {comparisonFromRound && (
+                <>
+                  <button onClick={() => { setComparisonMode(false); setShowApprovalRound(true); }}
+                    className="px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap text-white hover:opacity-90"
+                    style={{ background: '#1B3A6B' }}>
+                    חזרה לסבב האישורים
+                  </button>
+                  <div className="w-px h-4" style={{ background: '#93C5FD' }} />
+                </>
+              )}
               {/* Close */}
               <button
                 onClick={() => setComparisonMode(false)}
@@ -5232,6 +5259,13 @@ export function Edit({ navigate, doc }: EditProps) {
           }}
           onDistribute={(n) => { setShowApprovalRound(false); setOverwrittenCount(n); setDocStatus('מבצעית'); setShowShareModal(true); }}
           docName={docTitle} orderNum={distOrderNum} updateNum={distUpdateNum}
+          onComparePrevious={() => {
+            setShowApprovalRound(false);
+            setComparisonVersionLabel('טיוטה קודמת');
+            setComparisonFromRound(true);
+            setComparisonNavIndex(1);
+            setComparisonMode(true);
+          }}
           canEditRound
           onEditRound={() => {
             // Editing the round resets every approval: drop collected signatures and reopen the round setup
