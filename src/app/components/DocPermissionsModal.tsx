@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { User, ChevronDown, Eye, X, Phone, FileEdit, Trash2, Search, Plus, FileText, FileSpreadsheet, Users, Layers, List, PenLine, UserCheck, Network, Check, Download, Inbox, Clock, XCircle, CheckCircle2, Undo2, RotateCcw, ListChecks, LayoutGrid, type LucideIcon } from 'lucide-react';
+import { NetworkResults } from './NetworkResults';
 
 // ─── Document clause hierarchy ───────────────────────────────────────────────
 const PERM_DOC_STRUCTURE = [
@@ -301,7 +302,6 @@ function AddPermissionsDialog({ permLabel, clauseMode, initialClauses = [], isGr
   type Src = 'network' | 'doc' | 'hamal' | 'miraz' | 'personal' | 'excel';
   const [src, setSrc] = useState<Src>('network');
   const [q, setQ] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [networkFilter, setNetworkFilter] = useState<'sodibioti' | 'sodi' | 'aman'>('sodibioti');
   const [docTab, setDocTab] = useState<'distributed' | 'drafts'>('distributed');
   const [listTab, setListTab] = useState<'mine' | 'all'>('mine');
@@ -326,7 +326,7 @@ function AddPermissionsDialog({ permLabel, clauseMode, initialClauses = [], isGr
   const canAdd = basket.length > 0 && (!clauseMode || clauses.length > 0);
   const requestClose = () => { if (basket.length) setConfirmClose(true); else onClose(); };
 
-  const switchSrc = (s: Src) => { setSrc(s); setQ(''); setExpanded(null); setSearchOpen(false); setManualOpen(false); };
+  const switchSrc = (s: Src) => { setSrc(s); setQ(''); setExpanded(null); setManualOpen(false); };
   const SOURCES: { key: Src; label: string; Icon: LucideIcon }[] = [
     { key: 'network',  label: 'הוסף מרשתות',   Icon: Network },
     { key: 'doc',      label: 'ממסמך קיים',    Icon: FileText },
@@ -486,35 +486,9 @@ function AddPermissionsDialog({ permLabel, clauseMode, initialClauses = [], isGr
                 <div className="relative flex-1">
                   <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                   <input type="text" value={q} dir="rtl" autoComplete="off"
-                    onChange={e => { setQ(e.target.value); setSearchOpen(true); }}
-                    onFocus={() => setSearchOpen(true)}
-                    onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
+                    onChange={e => setQ(e.target.value)}
                     placeholder={src === 'network' ? 'הוספה או חיפוש לפי שם או ת.ז...' : src === 'doc' ? 'חיפוש מסמך...' : src === 'personal' ? 'חיפוש רשימה...' : 'חיפוש קבוצה...'}
                     className="w-full pr-9 pl-4 py-2.5 border border-gray-200 rounded-xl text-sm text-right focus:outline-none focus:border-[#1B3A6B] bg-white transition-colors" />
-                  {src === 'network' && searchOpen && q.trim() !== '' && (
-                    <div className="absolute top-full right-0 left-0 mt-1.5 z-30 rounded-xl border border-gray-100 bg-white shadow-lg max-h-64 overflow-y-auto">
-                      {peopleResults.length === 0
-                        ? <div className="py-5 text-center text-sm text-gray-400">לא נמצאו תוצאות</div>
-                        : peopleResults.map(p => {
-                          const granted = isGranted(p.id);
-                          const picked = personInBasket(p.id);
-                          const disabled = granted || picked;
-                          return (
-                            <button key={p.id} type="button" disabled={disabled}
-                              onMouseDown={() => { if (disabled) return; addPerson(p); setQ(''); setSearchOpen(false); }}
-                              className={`w-full flex items-center gap-3 px-4 py-2.5 border-b border-gray-50 last:border-0 text-right transition-colors ${disabled ? 'cursor-default' : 'hover:bg-gray-50'}`}>
-                              <div className="flex-1 min-w-0">
-                                <p className={`text-sm font-medium truncate ${disabled ? 'text-gray-400' : 'text-gray-800'}`}>{p.name}</p>
-                                <p className="text-xs text-gray-400">{p.idNumber}{(p as { subLabel?: string }).subLabel && <span className="mr-1.5 text-gray-300">· {(p as { subLabel?: string }).subLabel}</span>}</p>
-                              </div>
-                              {granted ? <span className="text-[11px] text-gray-400 flex-shrink-0">כבר מורשה</span>
-                                : picked ? <span className="flex items-center gap-1 text-[11px] font-medium text-[#1B3A6B] flex-shrink-0"><Check className="w-3.5 h-3.5" />בסל</span>
-                                : <Plus className="w-4 h-4 text-gray-300 flex-shrink-0" />}
-                            </button>
-                          );
-                        })}
-                    </div>
-                  )}
                 </div>
                 {src === 'network' && (
                   <button type="button" onClick={() => setManualOpen(o => !o)}
@@ -551,8 +525,12 @@ function AddPermissionsDialog({ permLabel, clauseMode, initialClauses = [], isGr
             <div className="flex-1 min-h-0 flex flex-col border-t border-gray-100">
               {src === 'network' && (
                 <>
-                  <SubTabs tabs={[['sodibioti', 'סודי ביותר'], ['sodi', 'סודי'], ['aman', 'אמ"ן']] as const} value={networkFilter} onChange={v => { setNetworkFilter(v as 'sodibioti' | 'sodi' | 'aman'); setQ(''); }} />
-                  <div className="flex-1 flex items-center justify-center"><p className="text-xs text-gray-400">חפש לפי שם או ת.ז. להוספה</p></div>
+                  <SubTabs tabs={[['sodibioti', 'סודי ביותר'], ['sodi', 'סודי'], ['aman', 'אמ"ן']] as const} value={networkFilter} onChange={v => { setNetworkFilter(v as 'sodibioti' | 'sodi' | 'aman'); }} />
+                  <NetworkResults query={q} people={peopleResults}
+                    isSelected={p => inBasket({ kind: 'direct', id: p.id, label: p.name })}
+                    lockedNote={p => isGranted(p.id) ? 'כבר מורשה'
+                      : personInBasket(p.id) && !inBasket({ kind: 'direct', id: p.id, label: p.name }) ? 'בסל' : undefined}
+                    onToggle={p => toggleItem({ via: { kind: 'direct', id: p.id, label: p.name }, people: [p] })} />
                 </>
               )}
               {src === 'doc' && (

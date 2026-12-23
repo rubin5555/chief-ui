@@ -1,4 +1,5 @@
 import { Info, User, Eye, Send, CheckCircle, Share2, FileText, PenLine, List, Search, Folder, FolderOpen, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, Lock, type LucideIcon} from 'lucide-react';
+import { NetworkResults } from './NetworkResults';
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { ImportDropdown } from './ImportDropdown';
 import { CustomSelect } from './CustomSelect';
@@ -1300,7 +1301,6 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
   });
   const [tab, setTab] = useState<PermSource>('user');
   const [q, setQ] = useState('');
-  const [searchOpen, setSearchOpen] = useState(false);
   const [network, setNetwork] = useState<'sodibioti' | 'sodi' | 'aman'>('sodibioti');
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<string | null>(null);
@@ -1333,7 +1333,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
   };
   const restore = (t: PermTag) => setRemoved(p => { const n = new Set(p); n.delete(permKey(t)); return n; });
   const requestClose = () => { if (dirty) setConfirmClose(true); else onClose(); };
-  const switchTab = (t: PermSource) => { setTab(t); setQ(''); setPicked(new Set()); setExpanded(null); setSearchOpen(false); };
+  const switchTab = (t: PermSource) => { setTab(t); setQ(''); setPicked(new Set()); setExpanded(null); };
 
   const groupTag = (g: typeof MIRAZ_GROUPS[number]): PermTag => ({ id: g.id, label: g.name, source: 'group', environment: g.environment, members: g.members });
   const listTag  = (l: typeof PERSONAL_LISTS[number]): PermTag => ({ id: l.id, label: l.name, source: 'list', members: l.members });
@@ -1341,8 +1341,7 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
 
   const peopleResults = NETWORK_PEOPLE
     .filter(p => p.network === network)
-    .filter(p => p.name.includes(q) || p.idNumber.includes(q))
-    .filter(p => !inDraft(personTag(p)));
+    .filter(p => p.name.includes(q) || p.idNumber.includes(q));
   const groups = MIRAZ_GROUPS.filter(g => g.name.includes(q) || g.type.includes(q) || g.environment.includes(q));
   const lists  = PERSONAL_LISTS.filter(l => l.name.includes(q));
 
@@ -1483,28 +1482,9 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
               <div className="relative">
                 <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                 <input type="text" autoComplete="off" value={q} dir="rtl"
-                  onChange={e => { setQ(e.target.value); setSearchOpen(true); }}
-                  onFocus={() => setSearchOpen(true)}
-                  onBlur={() => setTimeout(() => setSearchOpen(false), 150)}
+                  onChange={e => setQ(e.target.value)}
                   placeholder={searchPlaceholder}
                   className="w-full pr-9 pl-4 py-2.5 border border-gray-200 rounded-xl text-right text-sm focus:outline-none focus:border-[#1B3A6B] bg-white transition-colors" />
-                {tab === 'user' && searchOpen && q.trim() !== '' && (
-                  <div className="absolute top-full right-0 left-0 mt-1.5 z-20 rounded-xl border border-gray-100 bg-white shadow-lg overflow-hidden max-h-64 overflow-y-auto">
-                    {peopleResults.length === 0
-                      ? <div className="py-5 text-center text-sm text-gray-400">לא נמצאו תוצאות</div>
-                      : peopleResults.map(p => (
-                        <button key={p.id} type="button"
-                          onMouseDown={() => { add([personTag(p)]); setQ(''); setSearchOpen(false); }}
-                          className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0 text-right">
-                          <div className="flex-1 min-w-0">
-                            <p className="text-sm font-medium text-gray-800 truncate">{p.name}</p>
-                            <p className="text-xs text-gray-400">{p.idNumber}</p>
-                          </div>
-                          <Plus className="w-4 h-4 text-gray-300 flex-shrink-0" />
-                        </button>
-                      ))}
-                  </div>
-                )}
               </div>
             </div>
 
@@ -1514,16 +1494,16 @@ function RolePermissionsDialog({ role, title, subtitle, initial, onSave, onClose
                 <>
                   <div className="flex items-center border-b border-gray-100 px-4 flex-shrink-0">
                     {([['sodibioti', 'סודי ביותר'], ['sodi', 'סודי'], ['aman', 'אמ"ן']] as const).map(([val, label]) => (
-                      <button key={val} type="button" onClick={() => { setNetwork(val); setQ(''); }}
+                      <button key={val} type="button" onClick={() => setNetwork(val)}
                         className={`relative pb-2.5 pt-3 pl-4 text-sm font-semibold transition-colors whitespace-nowrap ${network === val ? 'text-gray-900' : 'text-gray-400 hover:text-gray-600'}`}>
                         {label}
                         {network === val && <span className="absolute bottom-0 right-0 left-4 h-0.5 rounded-full bg-gray-900" />}
                       </button>
                     ))}
                   </div>
-                  <div className="flex-1 flex items-center justify-center">
-                    <p className="text-xs text-gray-400">חפש לפי שם או ת.ז. להוספה</p>
-                  </div>
+                  <NetworkResults control="plus" query={q} people={peopleResults}
+                    isSelected={p => inDraft(personTag(p))}
+                    onToggle={p => inDraft(personTag(p)) ? remove(personTag(p)) : add([personTag(p)])} />
                 </>
               )}
 
@@ -1802,7 +1782,6 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
   const [listDocExpanded, setListDocExpanded] = useState<string | null>(null);
   const [listAddDropdown, setListAddDropdown] = useState(false);
   const [listSearchQuery, setListSearchQuery] = useState('');
-  const [listSearchOpen, setListSearchOpen] = useState(false);
   const [mirazSearchQuery, setMirazSearchQuery] = useState('');
   const [mirazSearchOpen, setMirazSearchOpen] = useState(false);
   const [mirazSelected, setMirazSelected] = useState<Set<string>>(new Set());
@@ -3688,7 +3667,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                       const active = listImportTab === key;
                       return (
                         <button key={key} type="button"
-                          onClick={() => { setListImportTab(active ? null : key); setListSearchQuery(''); setListSearchOpen(false); if (!active && key !== 'network') setListSearchNetworkFilter('sodibioti'); }}
+                          onClick={() => { setListImportTab(active ? null : key); setListSearchQuery(''); if (!active && key !== 'network') setListSearchNetworkFilter('sodibioti'); }}
                           className={`flex items-center gap-1.5 flex-1 px-2.5 py-2 rounded-xl border transition-all text-right ${active ? '' : 'border-gray-100 bg-gray-50/60 hover:bg-white hover:border-gray-200 hover:shadow-sm'}`}
                           style={active ? { background: '#1B3A6B07', borderColor: '#1B3A6B35', boxShadow: '0 1px 3px rgba(27,58,107,0.08)' } : undefined}>
                           <div className="w-5 h-5 rounded-lg flex items-center justify-center flex-shrink-0"
@@ -3708,38 +3687,11 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                     <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400 pointer-events-none" />
                     <input type="text" autoComplete="new-password"
                       value={listSearchQuery}
-                      onChange={e => { setListSearchQuery(e.target.value); setListSearchOpen(true); if (listImportTab === null) setListImportTab('network'); }}
-                      onFocus={() => { if (listSearchQuery.trim()) setListSearchOpen(true); if (listImportTab === null) setListImportTab('network'); }}
-                      onBlur={() => setTimeout(() => setListSearchOpen(false), 150)}
+                      onChange={e => { setListSearchQuery(e.target.value); if (listImportTab === null) setListImportTab('network'); }}
+                      onFocus={() => { if (listImportTab === null) setListImportTab('network'); }}
                       placeholder="הוספה או חיפוש לפי שם או ת.ז..."
                       dir="rtl"
                       className={`w-full pr-9 py-2.5 border border-gray-200 rounded-xl text-right text-sm focus:outline-none focus:border-[#1B3A6B] bg-white transition-colors ${listImportTab === 'doc' ? 'pl-9' : 'pl-4'}`} />
-                    {/* Search results dropdown — only for network/null mode */}
-                    {listSearchOpen && listSearchQuery.trim() !== '' && (listImportTab === 'network' || listImportTab === null) && (() => {
-                      const pool = NETWORK_PEOPLE.filter(p => p.network === listSearchNetworkFilter);
-                      const results = pool
-                        .map(p => ({ id: p.id, name: p.name, idNumber: p.idNumber, environment: p.environment, subLabel: p.networkLabel }))
-                        .filter(p => p.name.includes(listSearchQuery) || p.idNumber.includes(listSearchQuery))
-                        .filter(p => !listMembers.some(m => m.id === p.id));
-                      return (
-                        <div className="absolute top-full right-0 left-0 mt-1.5 z-[9999] rounded-xl border border-gray-100 bg-white shadow-lg overflow-hidden" dir="rtl">
-                          {results.length === 0
-                            ? <div className="py-5 text-center text-sm text-gray-400">לא נמצאו תוצאות</div>
-                            : results.map(person => (
-                              <button key={person.id} type="button"
-                                onMouseDown={() => { setListMembers(prev => [...prev, { ...person }]); setListSearchQuery(''); setListSearchOpen(false); setListDirty(true); }}
-                                className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 transition-colors border-b border-gray-50 last:border-0 text-right">
-                                <div className="flex-1 min-w-0">
-                                  <p className="text-sm font-medium text-gray-800 truncate">{person.name}</p>
-                                  <p className="text-xs text-gray-400">{person.idNumber}</p>
-                                </div>
-                                <Plus className="w-4 h-4 text-gray-300 flex-shrink-0" />
-                              </button>
-                            ))
-                          }
-                        </div>
-                      );
-                    })()}
                     {listImportTab === 'doc' && (
                       <button ref={listDocFilterBtnRef} type="button"
                         onClick={() => {
@@ -3781,16 +3733,22 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                       <div className="flex items-center border-b border-gray-100 px-4 flex-shrink-0">
                         {([['sodibioti', 'סודי ביותר'], ['sodi', 'סודי'], ['aman', 'אמ"ן']] as const).map(([val, label]) => (
                           <button key={val} type="button"
-                            onClick={() => { setListSearchNetworkFilter(val); setListSearchQuery(''); setListSearchOpen(false); }}
+                            onClick={() => { setListSearchNetworkFilter(val); }}
                             className={`relative pb-2.5 pt-3 pl-4 text-sm font-semibold transition-colors whitespace-nowrap ${listSearchNetworkFilter === val ? 'text-gray-900' : 'text-gray-400 hover:text-gray-600'}`}>
                             {label}
                             {listSearchNetworkFilter === val && <span className="absolute bottom-0 right-0 left-0 h-0.5 rounded-full bg-gray-900" />}
                           </button>
                         ))}
                       </div>
-                      <div className="flex items-center justify-center flex-1">
-                        <p className="text-xs text-gray-400">חפש לפי שם או ת.ז. להוספה</p>
-                      </div>
+                      <NetworkResults control="plus" query={listSearchQuery}
+                        people={NETWORK_PEOPLE.filter(p => p.network === listSearchNetworkFilter && (p.name.includes(listSearchQuery) || p.idNumber.includes(listSearchQuery)))}
+                        isSelected={p => listMembers.some(m => m.id === p.id)}
+                        onToggle={({ id, name, idNumber, environment, networkLabel }) => {
+                          setListMembers(prev => prev.some(m => m.id === id)
+                            ? prev.filter(m => m.id !== id)
+                            : [...prev, { id, name, idNumber, environment, subLabel: networkLabel }]);
+                          setListDirty(true);
+                        }} />
                     </div>
                   )}
 
