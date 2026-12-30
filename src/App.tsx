@@ -4,6 +4,7 @@ import { PersonalPage } from './app/pages/PersonalPage';
 import { Catalog } from './app/pages/Catalog';
 import { Edit } from './app/pages/Edit';
 import { WhatsNewHost } from './app/whatsNew/WhatsNewHost';
+import { PermMockup } from './app/mock/PermMockups';
 
 export interface EditDocInfo {
   id: string; name: string; status: string; orderNum: string;
@@ -67,6 +68,8 @@ function App() {
   );
 
   function renderScreen() {
+  const pm = new URLSearchParams(window.location.search).get('pm');
+  if (pm) return <><Edit navigate={navigate} doc={null} /><PermMockup v={pm} /></>;
   if (currentPath === '/personal') {
     return <PersonalPage navigate={navigate} />;
   }
