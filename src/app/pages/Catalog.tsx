@@ -21,7 +21,7 @@ interface CatalogProps {
   onEditDoc?: (doc: { id: string; name: string; status: string; orderNum: string }) => void;
 }
 
-type Tab = 'drafts' | 'distribution' | 'distributed' | 'archive';
+type Tab = 'drafts' | 'distribution' | 'distributed' | 'archive' | 'trash';
 
 interface Doc {
   id: string; name: string; type: string;
@@ -1829,8 +1829,28 @@ function DistInfoModal({ doc, onClose }: { doc: Doc; onClose: () => void }) {
   );
 }
 
+/* ── Recycle-bin tab: set apart by a divider, with an item count ── */
+function TrashTab({ active, onClick }: { active: boolean; onClick: () => void }) {
+  const count = TRASH_DOCS.length;
+  return (
+    <>
+      <span className="w-px h-4 bg-gray-300 mx-2" />
+      <button onClick={onClick}
+        className="relative px-4 py-2 text-sm transition-colors focus:outline-none rounded-xl flex items-center gap-1.5"
+        style={{ color: active ? '#111827' : '#9ca3af', fontWeight: active ? 600 : 400 }}>
+        <Trash2 className="w-3.5 h-3.5" />סל מחזור
+        <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[11px] leading-[18px] text-center"
+          style={{ background: active ? '#111827' : '#E5E7EB', color: active ? '#fff' : '#6b7280', fontWeight: 500 }}>{count}</span>
+        {active && (
+          <span className="absolute bottom-1 right-4 left-4 h-[2px] rounded-full" style={{ background: '#111827' }} />
+        )}
+      </button>
+    </>
+  );
+}
+
 /* ── Trash catalog ── */
-function TrashCatalog({ onBack }: { onBack: () => void }) {
+function TrashCatalog() {
   const [search, setSearch] = useState('');
   const [menuRow, setMenuRow] = useState<{ id: string; x: number; y: number; flipped: boolean } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -1855,21 +1875,8 @@ function TrashCatalog({ onBack }: { onBack: () => void }) {
   const gridCols = '1.5rem 3fr 1fr 1fr 1fr 1fr 2.5rem';
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden p-6 gap-3" dir="rtl">
+    <div className="flex-1 flex flex-col overflow-hidden gap-3" dir="rtl">
 
-      {/* Header */}
-      <div className="flex-shrink-0 flex items-center gap-3">
-        <button onClick={onBack}
-          className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
-        >
-          <ChevronRight className="w-4 h-4" />
-          <span>חזרה</span>
-        </button>
-        <div className="w-px h-4 bg-gray-200" />
-        <Trash2 className="w-4 h-4 text-gray-400" />
-        <span className="text-base font-semibold text-gray-800">סל מחזור</span>
-        <span className="text-xs text-gray-400">· פריטים יימחקו לצמיתות לאחר 30 יום</span>
-      </div>
 
       {/* Search row */}
       <div className="flex-shrink-0 flex items-center gap-2">
@@ -1884,6 +1891,7 @@ function TrashCatalog({ onBack }: { onBack: () => void }) {
             />
           </div>
         </div>
+        <span className="flex-shrink-0 text-xs text-gray-400 px-2">נמחקים לצמיתות אחרי 30 יום</span>
       </div>
 
       {/* Table card */}
@@ -1960,7 +1968,7 @@ function TrashCatalog({ onBack }: { onBack: () => void }) {
 }
 
 /* ── Main catalog view ── */
-function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, folderFilter, subFilter, envFolderFilter, envDeptFilter }: { department: string; tab: Tab; setTab: (t: Tab) => void; onEditDoc?: (doc: { id: string; name: string; status: string; orderNum: string }) => void; onOpenTrash?: () => void; folderFilter?: string | null; subFilter?: string | null; envFolderFilter?: string | null; envDeptFilter?: string | null }) {
+function DocumentCatalog({ department, tab, setTab, onEditDoc, folderFilter, subFilter, envFolderFilter, envDeptFilter }: { department: string; tab: Tab; setTab: (t: Tab) => void; onEditDoc?: (doc: { id: string; name: string; status: string; orderNum: string }) => void; folderFilter?: string | null; subFilter?: string | null; envFolderFilter?: string | null; envDeptFilter?: string | null }) {
   const [search, setSearch] = useState('');
   const [templateFilter, setTemplateFilter] = useState<string[]>([]);
   const [statusFilter,   setStatusFilter]   = useState<string[]>([]);
@@ -2014,7 +2022,7 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
     return () => document.removeEventListener('mousedown', h);
   }, [menuRow]);
 
-  const allDocs = DOCS[tab];
+  const allDocs = DOCS[tab === 'trash' ? 'drafts' : tab];
   const statusOptions = Array.from(new Set(allDocs.map(d => d.status)));
   const orgOptions    = Array.from(new Set(allDocs.flatMap(d => d.env ? [d.env] : [])));
 
@@ -2114,9 +2122,8 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
     return Array.from({ length: 5 }, (_, i) => start + i);
   };
 
-  return (
-    <div className="flex-1 flex flex-col overflow-hidden p-6 gap-3" dir="rtl">
-
+  const renderTabs = () => (
+    <>
       {/* ── Tabs ── */}
       <div className="flex-shrink-0 flex items-center gap-1 px-1">
         {TABS.map(({ key, label }) => (
@@ -2130,7 +2137,24 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
             )}
           </button>
         ))}
+        <TrashTab active={tab === 'trash'} onClick={() => setTab('trash')} />
       </div>
+    </>
+  );
+
+  if (tab === 'trash') {
+    return (
+      <div className="flex-1 flex flex-col overflow-hidden p-6 gap-3" dir="rtl">
+        {renderTabs()}
+        <TrashCatalog />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden p-6 gap-3" dir="rtl">
+
+      {renderTabs()}
 
       {/* ── Search row ── */}
       <div className="flex-shrink-0 flex items-center gap-2">
@@ -2160,11 +2184,6 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
         </div>
         {/* Pill 2 & 3: drafts-only actions */}
         {tab === 'drafts' && <>
-          <button type="button" title="סל מחזור" onClick={onOpenTrash}
-            className="flex items-center justify-center p-2 rounded-full flex-shrink-0 transition-colors hover:bg-gray-100"
-            style={{ background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.07), 0 0 0 1px rgba(0,0,0,0.05)', color: '#6b7280', width: '36px', height: '36px' }}>
-            <Trash2 className="w-4 h-4" />
-          </button>
           <NewDocDropdown
             onNew={() => { setNewDocInit({}); setShowNewDoc(true); }}
             onDuplicate={() => setShowDuplicate(true)}
@@ -2524,7 +2543,6 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
 export function Catalog({ navigate, initialDept, onEditDoc }: CatalogProps) {
   const [selectedDept,      setSelectedDept]      = useState<string | null>(initialDept ?? null);
   const [activeTab,         setActiveTab]         = useState<Tab>('distributed');
-  const [showTrash,         setShowTrash]         = useState(false);
   const [selectedFolder,    setSelectedFolder]    = useState<string | null>(null);
   const [selectedFolderSub, setSelectedFolderSub] = useState<string | null>(null);
   const [selectedEnvFolder,  setSelectedEnvFolder]  = useState<string | null>(null);
@@ -2539,7 +2557,7 @@ export function Catalog({ navigate, initialDept, onEditDoc }: CatalogProps) {
       <TopNavbar showBackArrow={true} isPersonalAreaActive={false} navigate={navigate} />
       <div className="flex flex-1 overflow-hidden">
         <RightSidebar
-          onSelectDepartment={dept => { setSelectedDept(dept); setSelectedFolder(null); setSelectedFolderSub(null); setSelectedEnvFolder(null); setSelectedEnvDept(null); setActiveTab('distributed'); setShowTrash(false); }}
+          onSelectDepartment={dept => { setSelectedDept(dept); setSelectedFolder(null); setSelectedFolderSub(null); setSelectedEnvFolder(null); setSelectedEnvDept(null); setActiveTab('distributed'); }}
           selectedDepartment={selectedDept}
           onSelectFolder={(dept, folder, sub) => {
             if (dept === 'כל המסמכים') { setSelectedEnvFolder(folder); setSelectedEnvDept(sub ?? null); }
@@ -2547,10 +2565,8 @@ export function Catalog({ navigate, initialDept, onEditDoc }: CatalogProps) {
           }}
           onOpenCommandPage={org => onEditDoc?.({ id: org, name: org, status: 'מבצעית', orderNum: '001' })}
         />
-        {showTrash ? (
-          <TrashCatalog onBack={() => setShowTrash(false)} />
-        ) : selectedDept ? (
-          <DocumentCatalog department={selectedDept} tab={activeTab} setTab={setActiveTab} onEditDoc={onEditDoc} onOpenTrash={() => setShowTrash(true)} folderFilter={selectedFolder} subFilter={selectedFolderSub} envFolderFilter={selectedEnvFolder} envDeptFilter={selectedEnvDept} />
+        {selectedDept ? (
+          <DocumentCatalog department={selectedDept} tab={activeTab} setTab={setActiveTab} onEditDoc={onEditDoc} folderFilter={selectedFolder} subFilter={selectedFolderSub} envFolderFilter={selectedEnvFolder} envDeptFilter={selectedEnvDept} />
         ) : (
           <div className="flex-1 flex items-center justify-center">
             <div className="text-center">
