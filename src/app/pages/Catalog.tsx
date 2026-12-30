@@ -81,8 +81,6 @@ const ROW_ACTIONS: Record<Tab, RowAction[]> = {
     { label: 'הוצאת עדכון למסמך',      Icon: RefreshCw },
     { label: 'שינוי מס׳ פקודה',        Icon: Hash },
     { label: 'עריכת פרטי מסמך',        Icon: FileEdit },
-    { sep: true },
-    { label: 'ביטול מסמך',             Icon: XCircle, danger: true },
     { label: 'הרשאות ובקרה',           Icon: Shield },
     { sep: true },
     { label: 'שייך לתיקייה',           Icon: FolderPlus },
@@ -93,6 +91,8 @@ const ROW_ACTIONS: Record<Tab, RowAction[]> = {
     { label: 'יצירת לינק מתעדכן',     Icon: Link2 },
     { label: 'הקרנה כפקודה ראשית',    Icon: Monitor },
     { label: 'שיתוף המסמך',           Icon: Share2 },
+    { sep: true },
+    { label: 'ביטול מסמך',             Icon: XCircle, danger: true },
   ],
   archive: [
     { label: 'שכפול',              Icon: Copy },
