@@ -1,4 +1,4 @@
-import { Bell, MessageCircle, User, ChevronDown, BookOpen, Eye, Edit, X, HelpCircle, Play, ExternalLink, ArrowRight, Lock, MessageSquare, Phone, ChevronLeft, ChevronRight, Filter, FileEdit, Copy, Trash2, UserCog, Loader2, Search, Plus, FileText, FileSpreadsheet, Users, Layers, List, PenLine, UserCheck, Network, Check, Download, RefreshCw, FilePlus, GitCompare, Inbox, Clock, XCircle, CheckCircle2, Undo2, Headset, LifeBuoy } from 'lucide-react';
+import { Bell, User, ChevronDown, BookOpen, Eye, Edit, X, HelpCircle, Play, ExternalLink, ArrowRight, Lock, MessageSquare, Phone, ChevronLeft, ChevronRight, Filter, FileEdit, Copy, Trash2, UserCog, Loader2, Search, Plus, FileText, FileSpreadsheet, Users, Layers, List, PenLine, UserCheck, Network, Check, Download, RefreshCw, FilePlus, GitCompare, Inbox, Clock, XCircle, CheckCircle2, Undo2, Headset } from 'lucide-react';
 
 function WordIcon() {
   return (
@@ -34,7 +34,6 @@ function PdfIcon() {
 }
 import React, { useState, useRef, useEffect } from 'react';
 import { DocPermissionsModal } from './DocPermissionsModal';
-import { NavbarVariantRight } from './NavbarVariants';
 export { DocPermissionsModal };
 
 interface DocHeaderInfo {
@@ -65,7 +64,6 @@ interface TopNavbarProps {
 type DropPos = { top: number; left: number };
 
 export function TopNavbar({ showBackArrow = false, isPersonalAreaActive = false, navigate, showDocActions = false, docHeader = null, onFilterClick, onEditDocClick, onDuplicateClick, onZoomChange, onDocSearch, permTrigger, onPermTriggerUsed, docStatus, onIssueUpdate, onIssueNew, onStartComparison }: TopNavbarProps) {
-  const nbVariant = (new URLSearchParams(window.location.search).get('nb') ?? 'off').toLowerCase();
   const [realityMode, setRealityMode] = useState('מציאות');
   const [showDropdown, setShowDropdown] = useState(false);
   const [activeIcon, setActiveIcon] = useState<string | null>(null);
@@ -326,45 +324,38 @@ export function TopNavbar({ showBackArrow = false, isPersonalAreaActive = false,
               )}
             </button>
 
-            {/* NAVBAR VARIANT (?nb=a..f) — support icon + prominent personal area */}
-            {nbVariant === 'off' ? (<>
             {/* Support */}
             <button
               ref={supportRef}
+              title="תמיכה"
               onClick={() => toggle('support', showSupport, setShowSupport, supportRef, setSupportPos)}
               className={`p-1.5 rounded-full transition-all ${activeIcon === 'support' ? 'bg-[#1B3A6B]' : ''}`}
             >
-              <MessageCircle className={`w-5 h-5 ${activeIcon === 'support' ? 'text-white' : 'text-gray-500'}`} />
+              <Headset className={`w-5 h-5 ${activeIcon === 'support' ? 'text-white' : 'text-gray-500'}`} />
             </button>
 
             {/* Book */}
             <button
               ref={bookRef}
+              title="הדרכה"
               onClick={() => toggle('book', showTraining, setShowTraining, bookRef, setBookPos)}
               className={`p-1.5 rounded-full transition-all ${activeIcon === 'book' ? 'bg-[#1B3A6B]' : ''}`}
             >
               <BookOpen className={`w-5 h-5 ${activeIcon === 'book' ? 'text-white' : 'text-gray-500'}`} />
             </button>
 
+            <span className="w-px h-5 bg-gray-200 mx-1" />
+
+            {/* Personal area — prominent navy button */}
             <button
               onClick={() => { navigate('/personal'); setActiveIcon('user'); }}
-              className={`p-1.5 rounded-full transition-all ${isPersonalAreaActive || activeIcon === 'user' ? 'bg-[#1B3A6B]' : ''}`}
+              aria-current={isPersonalAreaActive ? 'page' : undefined}
+              className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-[#1B3A6B] text-white transition-all hover:bg-[#244a85]"
+              style={{ boxShadow: isPersonalAreaActive ? '0 0 0 3px #C7D2E5' : '0 1px 2px rgba(0,0,0,0.15)' }}
             >
-              <User className={`w-5 h-5 ${isPersonalAreaActive || activeIcon === 'user' ? 'text-white' : 'text-gray-500'}`} />
+              <User className="w-4 h-4" />
+              <span className="text-sm font-medium">האזור האישי</span>
             </button>
-            </>) : (
-              <NavbarVariantRight
-                v={nbVariant}
-                supportRef={supportRef}
-                bookRef={bookRef}
-                supportActive={activeIcon === 'support'}
-                bookActive={activeIcon === 'book'}
-                personalActive={isPersonalAreaActive || activeIcon === 'user'}
-                onSupport={() => toggle('support', showSupport, setShowSupport, supportRef, setSupportPos)}
-                onBook={() => toggle('book', showTraining, setShowTraining, bookRef, setBookPos)}
-                onPersonal={() => { navigate('/personal'); setActiveIcon('user'); }}
-              />
-            )}
           </div>
         </div>
       </nav>
@@ -437,7 +428,7 @@ export function TopNavbar({ showBackArrow = false, isPersonalAreaActive = false,
               className="w-full flex items-center gap-3 px-4 py-3 hover:bg-gray-50 rounded-xl transition-colors text-right"
             >
               <MessageSquare className="w-4 h-4 text-gray-400 flex-shrink-0" />
-              <span className="text-sm text-gray-700 flex-1">{nbVariant === 'off' ? "צ'אט תמיכה" : 'פנייה לתמיכה'}</span>
+              <span className="text-sm text-gray-700 flex-1">פנייה לתמיכה</span>
               <ExternalLink className="w-3.5 h-3.5 text-gray-400 flex-shrink-0" />
             </button>
           </div>
