@@ -1,6 +1,7 @@
 // Visual mockups only (not wired): ways to split the crowded "הרשאות מסמך" dialog.
 // Open with ?pm=a … ?pm=f
 import { type ReactNode } from 'react';
+import { CLAUSE_MOCKS } from './PermClauseMockups';
 import { X, Search, Plus, MoreHorizontal, User, Users, Layers, List, Eye, Network, PenLine, UserCheck, Inbox, ChevronLeft, ChevronDown, ArrowRight, Info, Check, Phone, Clock } from 'lucide-react';
 
 const NAVY = '#1B3A6B';
@@ -389,7 +390,7 @@ export function RequestsScreen() {
 }
 
 export function PermMockup({ v }: { v: string }) {
-  const M: Record<string, () => ReactNode> = { a: VariantA, b: VariantB, b2: VariantB2, c: VariantC, c2: VariantC2, d: VariantD, e: VariantE, f: VariantF, g: VariantG };
+  const M: Record<string, () => ReactNode> = { a: VariantA, b: VariantB, b2: VariantB2, c: VariantC, c2: VariantC2, d: VariantD, e: VariantE, f: VariantF, g: VariantG, ...CLAUSE_MOCKS };
   const C = M[v];
   return C ? <C /> : null;
 }
