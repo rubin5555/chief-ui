@@ -3053,6 +3053,32 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
   const [selectedHmls, setSelectedHmls] = useState<string[]>([]);
   const [hmlOpen, setHmlOpen] = useState(false);
   const [expandedHmls, setExpandedHmls] = useState<Set<string>>(new Set());
+  const hmlTriggerRef = useRef<HTMLButtonElement>(null);
+  const hmlMenuRef = useRef<HTMLDivElement>(null);
+  const [hmlMenuPos, setHmlMenuPos] = useState<{ top: number; left: number; width: number; maxHeight: number } | null>(null);
+  // Place the חמ״לים menu under its field; close it on a click outside (each tick is saved as it is made)
+  useEffect(() => {
+    if (!hmlOpen) { setHmlMenuPos(null); return; }
+    const place = () => {
+      const r = hmlTriggerRef.current?.getBoundingClientRect();
+      if (r) setHmlMenuPos({ top: r.bottom + 4, left: r.left, width: r.width, maxHeight: Math.max(160, window.innerHeight - r.bottom - 16) });
+    };
+    place();
+    const onDown = (e: MouseEvent) => {
+      const t = e.target as Node;
+      if (hmlMenuRef.current?.contains(t) || hmlTriggerRef.current?.contains(t)) return;
+      setHmlOpen(false);
+    };
+    const onScroll = (e: Event) => { if (!hmlMenuRef.current?.contains(e.target as Node)) place(); };
+    document.addEventListener('mousedown', onDown);
+    window.addEventListener('resize', place);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      window.removeEventListener('resize', place);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [hmlOpen]);
   const rankIndex = APPROVAL_RANKS.indexOf(selectedRank);
   const activeRanks = rankIndex >= 0 ? APPROVAL_RANKS.slice(0, rankIndex + 1) : [];
 
@@ -3183,44 +3209,40 @@ function ApprovalDetailsModal({ onClose, onSubmit }: { onClose: () => void; onSu
           {/* חמ״לים */}
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-semibold text-gray-700">חמ״לים שנדרש מולם וידוא קבלה</label>
-            <div className="relative">
-              <button onClick={() => setHmlOpen(p => !p)}
-                className="w-full flex items-center justify-between px-4 py-2.5 rounded-xl border border-gray-200 bg-white text-sm font-medium text-gray-700 hover:border-gray-300 transition-colors">
-                <span>{selectedHmls.length > 0 ? `נבחרו ${selectedHmls.length} חמ״לים` : 'בחר חמ״לים'}</span>
-                <ChevronDown className="w-4 h-4 text-gray-400" style={{ transform: hmlOpen ? 'rotate(180deg)' : undefined }} />
-              </button>
-              {hmlOpen && (
-                <div className="absolute z-10 top-full right-0 mt-1 bg-white border border-gray-200 rounded-xl shadow-lg py-1 w-full">
-                  {MOCK_HML_LIST.map(hml => (
-                    <div key={hml.id}>
-                      <div className="flex items-center gap-2 px-4 py-2 hover:bg-gray-50">
-                        <button onClick={() => toggleHml(hml.id)}
-                          className={`flex-shrink-0 flex items-center justify-center rounded-sm transition-all ${selectedHmls.includes(hml.id) ? 'bg-[#1B3A6B]' : 'border-2 border-gray-300 bg-white'}`}
-                          style={{ width: 16, height: 16 }}>
-                          {selectedHmls.includes(hml.id) && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
-                        </button>
-                        <span onClick={() => toggleHml(hml.id)} className="flex-1 text-sm text-gray-700 cursor-pointer select-none">{hml.name}</span>
-                        <button onClick={() => toggleExpandHml(hml.id)} className="text-gray-400 hover:text-gray-600 transition-colors">
-                          <ChevronDown className="w-3.5 h-3.5" style={{ transform: expandedHmls.has(hml.id) ? 'rotate(180deg)' : undefined }} />
-                        </button>
-                      </div>
-                      {expandedHmls.has(hml.id) && (
-                        <div className="pr-10 pb-1">
-                          {hml.users.map(u => (
-                            <div key={u} className="px-4 py-1 text-xs text-gray-500">{u}</div>
-                          ))}
-                        </div>
-                      )}
+            <button ref={hmlTriggerRef} onClick={() => setHmlOpen(p => !p)}
+              className={`w-full flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl border bg-white text-sm font-medium text-gray-700 hover:border-gray-300 transition-colors ${hmlOpen ? 'border-gray-300' : 'border-gray-200'}`}>
+              <span className="truncate">{selectedHmls.length > 0 ? MOCK_HML_LIST.filter(h => selectedHmls.includes(h.id)).map(h => h.name).join(', ') : 'בחר חמ״לים'}</span>
+              <ChevronDown className="w-4 h-4 text-gray-400 flex-shrink-0" style={{ transform: hmlOpen ? 'rotate(180deg)' : undefined }} />
+            </button>
+            {/* Rendered in a portal so the dialog's scroll area doesn't clip it */}
+            {hmlOpen && hmlMenuPos && createPortal(
+              <div ref={hmlMenuRef} dir="rtl"
+                className="fixed z-[100000] bg-white border border-gray-200 rounded-xl shadow-lg py-1 overflow-y-auto"
+                style={{ top: hmlMenuPos.top, left: hmlMenuPos.left, width: hmlMenuPos.width, maxHeight: hmlMenuPos.maxHeight }}>
+                {MOCK_HML_LIST.map(hml => (
+                  <div key={hml.id}>
+                    <div onClick={() => toggleHml(hml.id)} className="flex items-center gap-2 px-4 py-2 hover:bg-gray-50 cursor-pointer">
+                      <span className={`flex-shrink-0 flex items-center justify-center rounded-sm transition-all ${selectedHmls.includes(hml.id) ? 'bg-[#1B3A6B]' : 'border-2 border-gray-300 bg-white'}`}
+                        style={{ width: 16, height: 16 }}>
+                        {selectedHmls.includes(hml.id) && <Check className="w-2.5 h-2.5 text-white" strokeWidth={3} />}
+                      </span>
+                      <span className="flex-1 text-sm text-gray-700 select-none">{hml.name}</span>
+                      <button onClick={e => { e.stopPropagation(); toggleExpandHml(hml.id); }} className="text-gray-400 hover:text-gray-600 transition-colors">
+                        <ChevronDown className="w-3.5 h-3.5" style={{ transform: expandedHmls.has(hml.id) ? 'rotate(180deg)' : undefined }} />
+                      </button>
                     </div>
-                  ))}
-                  <div className="border-t border-gray-100 mt-1 pt-2 px-4 pb-2 flex justify-end">
-                    <button onClick={() => setHmlOpen(false)} className="px-4 py-1.5 rounded-full text-xs font-semibold text-white transition-all hover:opacity-90" style={{ background: '#1B3A6B' }}>
-                      הוסף
-                    </button>
+                    {expandedHmls.has(hml.id) && (
+                      <div className="pr-10 pb-1">
+                        {hml.users.map(u => (
+                          <div key={u} className="px-4 py-1 text-xs text-gray-500">{u}</div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                </div>
-              )}
-            </div>
+                ))}
+              </div>,
+              document.body
+            )}
           </div>
 
         </div>
