@@ -21,7 +21,11 @@ interface CatalogProps {
   onEditDoc?: (doc: { id: string; name: string; status: string; orderNum: string }) => void;
 }
 
-type Tab = 'drafts' | 'distribution' | 'distributed' | 'archive';
+type Tab = 'drafts' | 'distribution' | 'distributed' | 'archive' | 'trash';
+
+/* Mockup switch: ?trash=a..e shows the recycle bin as its own tab (off = old icon button in drafts). */
+const TRASH_VARIANT = (new URLSearchParams(window.location.search).get('trash') || 'off').toLowerCase();
+const TRASH_AS_TAB = ['a','b','c','d','e'].includes(TRASH_VARIANT);
 
 interface Doc {
   id: string; name: string; type: string;
@@ -1829,8 +1833,59 @@ function DistInfoModal({ doc, onClose }: { doc: Doc; onClose: () => void }) {
   );
 }
 
+/* ── Recycle-bin tab (mockup variants a..e) ── */
+function TrashTab({ active, onClick }: { active: boolean; onClick: () => void }) {
+  const count = TRASH_DOCS.length;
+  const color = active ? '#111827' : '#9ca3af';
+  const weight = active ? 600 : 400;
+  const underline = active && (
+    <span className="absolute bottom-1 right-4 left-4 h-[2px] rounded-full" style={{ background: '#111827' }} />
+  );
+  const base = 'relative px-4 py-2 text-sm transition-colors focus:outline-none rounded-xl';
+
+  if (TRASH_VARIANT === 'a') return (
+    <button onClick={onClick} className={base} style={{ color, fontWeight: weight }}>סל מחזור{underline}</button>
+  );
+  if (TRASH_VARIANT === 'b') return (
+    <button onClick={onClick} className={`${base} mr-auto flex items-center gap-1.5`} style={{ color, fontWeight: weight }}>
+      <Trash2 className="w-3.5 h-3.5" />סל מחזור{underline}
+    </button>
+  );
+  if (TRASH_VARIANT === 'c') return (
+    <>
+      <span className="w-px h-4 bg-gray-300 mx-2" />
+      <button onClick={onClick} className={`${base} flex items-center gap-1.5`} style={{ color, fontWeight: weight }}>
+        <Trash2 className="w-3.5 h-3.5" />סל מחזור
+        <span className="min-w-[18px] h-[18px] px-1 rounded-full text-[11px] leading-[18px] text-center"
+          style={{ background: active ? '#111827' : '#E5E7EB', color: active ? '#fff' : '#6b7280', fontWeight: 500 }}>{count}</span>
+        {underline}
+      </button>
+    </>
+  );
+  if (TRASH_VARIANT === 'd') return (
+    <button onClick={onClick} className={`${base} flex items-center gap-1.5`} style={{ color, fontWeight: weight }}>
+      סל מחזור
+      <span className="text-xs" style={{ color: '#9ca3af', fontWeight: 400 }}>({count})</span>
+      {underline}
+    </button>
+  );
+  // e: icon-only tab at the far end with a count; label appears when open
+  return (
+    <button onClick={onClick} title="סל מחזור" className={`${base} mr-auto flex items-center gap-2 px-3`}
+      style={{ color: active ? '#111827' : '#6b7280', fontWeight: weight, background: active ? '#fff' : 'transparent',
+        boxShadow: active ? '0 1px 4px rgba(0,0,0,0.07), 0 0 0 1px rgba(0,0,0,0.05)' : 'none' }}>
+      <span className="relative">
+        <Trash2 className="w-4 h-4" />
+        <span className="absolute -top-1.5 -right-2.5 min-w-[15px] h-[15px] px-0.5 rounded-full text-[10px] leading-[15px] text-center text-white"
+          style={{ background: '#6b7280' }}>{count}</span>
+      </span>
+      {active && <span>סל מחזור</span>}
+    </button>
+  );
+}
+
 /* ── Trash catalog ── */
-function TrashCatalog({ onBack }: { onBack: () => void }) {
+function TrashCatalog({ onBack, embedded }: { onBack: () => void; embedded?: boolean }) {
   const [search, setSearch] = useState('');
   const [menuRow, setMenuRow] = useState<{ id: string; x: number; y: number; flipped: boolean } | null>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -1855,10 +1910,19 @@ function TrashCatalog({ onBack }: { onBack: () => void }) {
   const gridCols = '1.5rem 3fr 1fr 1fr 1fr 1fr 2.5rem';
 
   return (
-    <div className="flex-1 flex flex-col overflow-hidden p-6 gap-3" dir="rtl">
+    <div className={`flex-1 flex flex-col overflow-hidden gap-3 ${embedded ? '' : 'p-6'}`} dir="rtl">
+
+      {embedded && TRASH_VARIANT === 'd' && (
+        <div className="flex-shrink-0 flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm"
+          style={{ background: '#FFF7ED', color: '#9A3412', boxShadow: '0 0 0 1px #FED7AA' }}>
+          <Clock className="w-4 h-4 flex-shrink-0" />
+          <span className="flex-1">מסמכים בסל המחזור נמחקים לצמיתות 30 יום אחרי שהועברו אליו. אפשר לשחזר אותם עד אז.</span>
+          <button className="px-3 py-1 rounded-full text-xs font-medium bg-white hover:bg-orange-50 transition-colors" style={{ boxShadow: '0 0 0 1px #FDBA74' }}>ריקון הסל</button>
+        </div>
+      )}
 
       {/* Header */}
-      <div className="flex-shrink-0 flex items-center gap-3">
+      {!embedded && <div className="flex-shrink-0 flex items-center gap-3">
         <button onClick={onBack}
           className="flex items-center gap-1.5 text-sm text-gray-500 hover:text-gray-700 transition-colors"
         >
@@ -1869,7 +1933,7 @@ function TrashCatalog({ onBack }: { onBack: () => void }) {
         <Trash2 className="w-4 h-4 text-gray-400" />
         <span className="text-base font-semibold text-gray-800">סל מחזור</span>
         <span className="text-xs text-gray-400">· פריטים יימחקו לצמיתות לאחר 30 יום</span>
-      </div>
+      </div>}
 
       {/* Search row */}
       <div className="flex-shrink-0 flex items-center gap-2">
@@ -1884,6 +1948,9 @@ function TrashCatalog({ onBack }: { onBack: () => void }) {
             />
           </div>
         </div>
+        {embedded && TRASH_VARIANT !== 'd' && (
+          <span className="flex-shrink-0 text-xs text-gray-400 px-2">נמחקים לצמיתות אחרי 30 יום</span>
+        )}
       </div>
 
       {/* Table card */}
@@ -2014,7 +2081,7 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
     return () => document.removeEventListener('mousedown', h);
   }, [menuRow]);
 
-  const allDocs = DOCS[tab];
+  const allDocs = DOCS[tab === 'trash' ? 'drafts' : tab];
   const statusOptions = Array.from(new Set(allDocs.map(d => d.status)));
   const orgOptions    = Array.from(new Set(allDocs.flatMap(d => d.env ? [d.env] : [])));
 
@@ -2114,9 +2181,8 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
     return Array.from({ length: 5 }, (_, i) => start + i);
   };
 
-  return (
-    <div className="flex-1 flex flex-col overflow-hidden p-6 gap-3" dir="rtl">
-
+  const renderTabs = () => (
+    <>
       {/* ── Tabs ── */}
       <div className="flex-shrink-0 flex items-center gap-1 px-1">
         {TABS.map(({ key, label }) => (
@@ -2130,7 +2196,24 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
             )}
           </button>
         ))}
+        {TRASH_AS_TAB && <TrashTab active={tab === 'trash'} onClick={() => setTab('trash')} />}
       </div>
+    </>
+  );
+
+  if (tab === 'trash') {
+    return (
+      <div className="flex-1 flex flex-col overflow-hidden p-6 gap-3" dir="rtl">
+        {renderTabs()}
+        <TrashCatalog embedded onBack={() => setTab('drafts')} />
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex-1 flex flex-col overflow-hidden p-6 gap-3" dir="rtl">
+
+      {renderTabs()}
 
       {/* ── Search row ── */}
       <div className="flex-shrink-0 flex items-center gap-2">
@@ -2160,11 +2243,11 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
         </div>
         {/* Pill 2 & 3: drafts-only actions */}
         {tab === 'drafts' && <>
-          <button type="button" title="סל מחזור" onClick={onOpenTrash}
+          {!TRASH_AS_TAB && <button type="button" title="סל מחזור" onClick={onOpenTrash}
             className="flex items-center justify-center p-2 rounded-full flex-shrink-0 transition-colors hover:bg-gray-100"
             style={{ background: '#fff', boxShadow: '0 1px 4px rgba(0,0,0,0.07), 0 0 0 1px rgba(0,0,0,0.05)', color: '#6b7280', width: '36px', height: '36px' }}>
             <Trash2 className="w-4 h-4" />
-          </button>
+          </button>}
           <NewDocDropdown
             onNew={() => { setNewDocInit({}); setShowNewDoc(true); }}
             onDuplicate={() => setShowDuplicate(true)}
@@ -2522,8 +2605,8 @@ function DocumentCatalog({ department, tab, setTab, onEditDoc, onOpenTrash, fold
 
 /* ── Page shell ── */
 export function Catalog({ navigate, initialDept, onEditDoc }: CatalogProps) {
-  const [selectedDept,      setSelectedDept]      = useState<string | null>(initialDept ?? null);
-  const [activeTab,         setActiveTab]         = useState<Tab>('distributed');
+  const [selectedDept,      setSelectedDept]      = useState<string | null>(initialDept ?? new URLSearchParams(window.location.search).get('dept'));
+  const [activeTab,         setActiveTab]         = useState<Tab>((new URLSearchParams(window.location.search).get('tab') as Tab) || 'distributed');
   const [showTrash,         setShowTrash]         = useState(false);
   const [selectedFolder,    setSelectedFolder]    = useState<string | null>(null);
   const [selectedFolderSub, setSelectedFolderSub] = useState<string | null>(null);
