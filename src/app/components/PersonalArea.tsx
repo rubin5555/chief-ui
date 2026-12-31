@@ -995,6 +995,76 @@ function DynamicFieldPicker({
     );
   };
 
+
+  // E–H — the operation column all but disappears once the operation is filled
+  const slimCol2 = ['e', 'f', 'g', 'h'].includes(PF_VARIANT) && !!selSys && !!selOp && !showInstPanel && selInsts.length > 0;
+  const [hoverRail, setHoverRail] = useState(false);
+  const doneCheck = (cls = 'w-4 h-4') => (
+    <span className={`${cls} rounded-full bg-[#1B3A6B] flex items-center justify-center flex-shrink-0`}><Check className="w-2.5 h-2.5 text-white" strokeWidth={3} /></span>
+  );
+  const summaryCard = () => (
+    <div className="w-64 bg-white rounded-xl border border-gray-200 shadow-lg p-3 text-right" dir="rtl">
+      <div className="flex items-center gap-2 mb-2">{doneCheck()}<span className="text-[12px] font-bold text-[#1B3A6B] truncate">{selOp!.name}</span></div>
+      <div className="flex flex-wrap gap-1 mb-2">
+        {paramBits(selOp!.id).map(b => (
+          <span key={b.text} className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-gray-50 border border-gray-200 text-[10px] text-gray-600"><b.Icon className="w-2.5 h-2.5 text-[#1B3A6B]/50" />{b.text}</span>
+        ))}
+        {selInsts.map(i => <span key={i} className="inline-flex px-2 py-[3px] rounded-full bg-[#1B3A6B]/[0.08] text-[#1B3A6B] text-[10px] font-semibold">{i}</span>)}
+      </div>
+      <button type="button" onClick={reopen} className="w-full flex items-center justify-center gap-1 py-1.5 rounded-lg text-[11px] font-semibold text-[#1B3A6B] border border-[#1B3A6B]/20 hover:bg-[#EEF4FF]"><PenLine className="w-3 h-3" />עריכת הפעולה</button>
+    </div>
+  );
+  const renderSlimCol2 = (): ReactNode => {
+    // G — no column at all: a one-line strip sits on top of the fields instead
+    if (PF_VARIANT === 'g') return null;
+    // F — narrow list of operation names only
+    if (PF_VARIANT === 'f') return (
+      <div className="w-36 flex-shrink-0 overflow-y-auto border-l border-gray-100 bg-white">
+        <p className="text-[9px] font-semibold text-gray-400 tracking-widest px-4 pt-3 pb-2 sticky top-0 bg-white/95 border-b border-gray-50">פעולה</p>
+        {selSys!.operations.map((op, idx) => {
+          const on = op.id === selOp!.id;
+          return (
+            <button key={op.id} type="button" onClick={() => on ? reopen() : pickOp(op)} title={op.name}
+              className={`relative w-full flex items-center gap-1.5 px-3 py-3 text-right group ${idx > 0 ? 'border-t border-gray-50' : ''} ${on ? 'bg-gradient-to-l from-[#EEF4FF] to-[#F7F9FF]' : 'hover:bg-gray-50/70'}`}>
+              {on && <span className="absolute right-0 top-2 bottom-2 w-[3px] rounded-full bg-[#1B3A6B]" />}
+              {on ? doneCheck('w-3.5 h-3.5') : <span className="w-3.5 h-3.5 flex-shrink-0" />}
+              <span className={`flex-1 min-w-0 truncate text-[11px] ${on ? 'font-bold text-[#1B3A6B]' : 'font-medium text-gray-600'}`}>{op.name}</span>
+              {on && <span className="text-[9px] font-bold text-[#1B3A6B]/60 flex-shrink-0">{selInsts.length}</span>}
+            </button>
+          );
+        })}
+      </div>
+    );
+    // E — vertical rail with the operation name written sideways
+    if (PF_VARIANT === 'e') return (
+      <button type="button" onClick={reopen} title="עריכת הפעולה"
+        className="w-11 flex-shrink-0 border-l border-gray-100 bg-gradient-to-b from-[#EEF4FF] to-[#F7F9FF] hover:from-[#E3ECFF] flex flex-col items-center gap-3 pt-3 pb-3 group">
+        {doneCheck()}
+        <span className="text-[11.5px] font-bold text-[#1B3A6B] whitespace-nowrap" style={{ writingMode: 'vertical-rl' }}>{selOp!.name}</span>
+        <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-[#1B3A6B] text-white text-[9px] font-bold flex items-center justify-center">{selInsts.length}</span>
+        <span className="flex-1" />
+        <PenLine className="w-3.5 h-3.5 text-[#1B3A6B]/40 group-hover:text-[#1B3A6B]" />
+      </button>
+    );
+    // H — icon rail; hovering shows the full summary as a popover
+    return (
+      <div className="relative w-12 flex-shrink-0 border-l border-gray-100 bg-white flex flex-col items-center pt-3 gap-2"
+        onMouseEnter={() => setHoverRail(true)} onMouseLeave={() => setHoverRail(false)}>
+        <button type="button" onClick={reopen} className="relative w-9 h-9 rounded-xl bg-[#EEF4FF] border border-[#1B3A6B]/15 flex items-center justify-center hover:border-[#1B3A6B]/40">
+          <Layers className="w-4 h-4 text-[#1B3A6B]" />
+          <span className="absolute -top-1.5 -left-1.5 min-w-[16px] h-4 px-1 rounded-full bg-[#1B3A6B] text-white text-[9px] font-bold flex items-center justify-center ring-2 ring-white">{selInsts.length}</span>
+        </button>
+        {selSys!.operations.filter(o => o.id !== selOp!.id).map(o => (
+          <button key={o.id} type="button" onClick={() => pickOp(o)} title={o.name} className="w-9 h-9 rounded-xl border border-dashed border-gray-200 flex items-center justify-center hover:border-[#1B3A6B]/40 text-gray-300 hover:text-[#1B3A6B]">
+            <Plus className="w-3.5 h-3.5" />
+          </button>
+        ))}
+        {hoverRail && <div className="absolute top-2 right-full mr-2 z-30">{summaryCard()}</div>}
+      </div>
+    );
+  };
+  const stripG = PF_VARIANT === 'g' && slimCol2;
+
   // D — once done, the system + operation columns fold into a bar above the fields
   const compactD = PF_VARIANT === 'd' && !!selSys && !!selOp && !showInstPanel && selInsts.length > 0;
 
@@ -1058,6 +1128,7 @@ function DynamicFieldPicker({
       </div>
 
       {/* ── Col 2: Operations + parameters ── */}
+      {slimCol2 ? renderSlimCol2() : (
       <div className="w-80 flex-shrink-0 overflow-y-auto border-l border-gray-100 bg-white">
         <p className="text-[9px] font-semibold text-gray-400 tracking-widest uppercase px-4 pt-3 pb-2 sticky top-0 bg-white/95 backdrop-blur-sm z-10 border-b border-gray-50">פעולה</p>
         {selSys ? selSys.operations.map((op, idx) => {
@@ -1231,7 +1302,7 @@ function DynamicFieldPicker({
         }) : (
           <div className="flex flex-col items-center justify-center h-full gap-1.5 pb-8"><p className="text-[11px] text-gray-300">בחר מערכת</p></div>
         )}
-      </div>
+      </div>)}
 
       </>}
 
@@ -1261,6 +1332,16 @@ function DynamicFieldPicker({
               ))}
             </div>
             <p className="text-[9px] font-semibold text-gray-400 tracking-widest mt-3 -mb-1">שדה מידע</p>
+          </div>
+        ) : stripG ? (
+          <div className="sticky top-0 z-10 bg-white border-b border-gray-100">
+            <button type="button" onClick={reopen} className="w-full flex items-center gap-2 px-3 py-2.5 bg-[#F7F9FF] hover:bg-[#EEF4FF] text-right group border-b border-[#1B3A6B]/10">
+              {doneCheck()}
+              <span className="text-[11.5px] font-bold text-[#1B3A6B] flex-shrink-0">{selOp!.name}</span>
+              <span className="flex-1 min-w-0 truncate text-[10.5px] text-gray-500">{[...paramBits(selOp!.id).map(b => b.text), `${selInsts.length} ישויות`].join('  ·  ')}</span>
+              <PenLine className="w-3 h-3 text-[#1B3A6B]/40 group-hover:text-[#1B3A6B] flex-shrink-0" />
+            </button>
+            <p className="text-[9px] font-semibold text-gray-400 tracking-widest px-3 pt-3 pb-2">שדה מידע</p>
           </div>
         ) : (
         <p className="text-[9px] font-semibold text-gray-400 tracking-widest uppercase px-3 pt-3 pb-2 sticky top-0 bg-white/95 backdrop-blur-sm border-b border-gray-50">שדה מידע</p>
