@@ -857,6 +857,9 @@ function DynamicFieldPicker({
   // Variant C: the two steps of an operation (parameters, entities) fold separately
   const [cParamsOpen, setCParamsOpen] = useState(true);
   const [cInstOpen, setCInstOpen] = useState(true);
+  // Variants I–L: once an operation was finished, editing opens over the fields instead of pushing them
+  const [everDone, setEverDone] = useState(false);
+  const [opMenuOpen, setOpMenuOpen] = useState(false);
 
   // Per-operation parameters
   const [opParams, setOpParams] = useState<Record<string, { name: string; date: string; quantity: string; question: boolean }>>({});
@@ -873,7 +876,7 @@ function DynamicFieldPicker({
   };
 
   const pickSys = (s: typeof DYNAMIC_SYSTEMS[0]) => {
-    setSelSys(s); setSelOp(null); setSelInsts([]); setInstSearch(''); setShowInstPanel(false);
+    setSelSys(s); setSelOp(null); setSelInsts([]); setInstSearch(''); setShowInstPanel(false); setEverDone(false);
   };
   const pickOp = (o: typeof DYNAMIC_SYSTEMS[0]['operations'][0]) => {
     if (selOp?.id === o.id) {
@@ -997,7 +1000,7 @@ function DynamicFieldPicker({
 
 
   // E–H — the operation column all but disappears once the operation is filled
-  const slimCol2 = ['e', 'f', 'g', 'h'].includes(PF_VARIANT) && !!selSys && !!selOp && !showInstPanel && selInsts.length > 0;
+  const slimCol2 = ['e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'].includes(PF_VARIANT) && !!selSys && !!selOp && !showInstPanel && selInsts.length > 0;
   const [hoverRail, setHoverRail] = useState(false);
   const doneCheck = (cls = 'w-4 h-4') => (
     <span className={`${cls} rounded-full bg-[#1B3A6B] flex items-center justify-center flex-shrink-0`}><Check className="w-2.5 h-2.5 text-white" strokeWidth={3} /></span>
@@ -1016,7 +1019,17 @@ function DynamicFieldPicker({
   );
   const renderSlimCol2 = (): ReactNode => {
     // G — no column at all: a one-line strip sits on top of the fields instead
-    if (PF_VARIANT === 'g') return null;
+    if (['g', 'i', 'j', 'k'].includes(PF_VARIANT)) return null;
+    // L — slim rail; hovering slides the full operation column over the fields
+    if (PF_VARIANT === 'l') return (
+      <div className="w-11 flex-shrink-0 border-l border-gray-100 bg-gradient-to-b from-[#EEF4FF] to-[#F7F9FF] flex flex-col items-center gap-3 pt-3 pb-3 cursor-pointer"
+        onMouseEnter={() => setHoverRail(true)}>
+        {selInsts.length > 0 ? doneCheck() : <span className="w-4 h-4 rounded-full border border-[#1B3A6B]/30" />}
+        <span className="text-[11.5px] font-bold text-[#1B3A6B] whitespace-nowrap" style={{ writingMode: 'vertical-rl' }}>{selOp!.name}</span>
+        <span className="flex-1" />
+        <ChevronLeft className="w-3.5 h-3.5 text-[#1B3A6B]/40" />
+      </div>
+    );
     // F — narrow list of operation names only
     if (PF_VARIANT === 'f') return (
       <div className="w-36 flex-shrink-0 overflow-y-auto border-l border-gray-100 bg-white">
@@ -1064,6 +1077,78 @@ function DynamicFieldPicker({
     );
   };
   const stripG = PF_VARIANT === 'g' && slimCol2;
+  const R3 = ['i', 'j', 'k', 'l'].includes(PF_VARIANT);
+  const baseDone = !!selSys && !!selOp && !showInstPanel && selInsts.length > 0;
+  useEffect(() => { if (baseDone) setEverDone(true); }, [baseDone]);
+  const overlayCol2 = R3 && everDone && (!slimCol2 || (PF_VARIANT === 'l' && hoverRail));
+  const switchOp = (o: Op) => { setOpMenuOpen(false); if (o.id === selOp?.id) reopen(); else pickOp(o); };
+  const editBtn = (label = 'עריכת משתנים') => (
+    <button type="button" onClick={reopen}
+      className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-semibold text-[#1B3A6B] border border-[#1B3A6B]/20 bg-white hover:border-[#1B3A6B]/50 transition-colors flex-shrink-0">
+      <PenLine className="w-3 h-3" />{label}
+    </button>
+  );
+  const summaryText = () => [...paramBits(selOp!.id).map(b => b.text), `${selInsts.length} ישויות`].join('  ·  ');
+  // Col 3 header for I/J/K
+  const renderR3Header = (): ReactNode => {
+    if (!slimCol2 || PF_VARIANT === 'l') return null;
+    if (PF_VARIANT === 'k') return (
+      <div className="sticky top-0 z-10 bg-white">
+        <div className="flex items-end gap-1 px-3 pt-2.5 border-b border-gray-200 bg-[#FAFBFD]">
+          {selSys!.operations.map(o => {
+            const on = o.id === selOp!.id;
+            return (
+              <button key={o.id} type="button" onClick={() => switchOp(o)}
+                className={`relative flex items-center gap-1.5 px-3 py-2 -mb-px rounded-t-lg text-[11px] border ${on ? 'bg-white border-gray-200 border-b-white font-bold text-[#1B3A6B]' : 'border-transparent text-gray-500 hover:text-[#1B3A6B]'}`}>
+                {on && doneCheck('w-3.5 h-3.5')}{o.name}
+                {on && <span className="text-[9px] font-bold text-[#1B3A6B]/50">{selInsts.length}</span>}
+              </button>
+            );
+          })}
+        </div>
+        <div className="flex items-center gap-2 px-3 py-2 border-b border-gray-100">
+          <span className="flex-1 min-w-0 truncate text-[10.5px] text-gray-500">{summaryText()}</span>
+          {editBtn()}
+        </div>
+        <p className="text-[9px] font-semibold text-gray-400 tracking-widest px-3 pt-3 pb-1">שדה מידע</p>
+      </div>
+    );
+    // I — operation name is a menu; J — plain strip (operations live in the system column)
+    return (
+      <div className="sticky top-0 z-10 bg-white border-b border-gray-100">
+        <div className="flex items-center gap-2 px-3 py-2.5 bg-[#F7F9FF] border-b border-[#1B3A6B]/10">
+          {doneCheck()}
+          {PF_VARIANT === 'i' ? (
+            <div className="relative flex-shrink-0">
+              <button type="button" onClick={() => setOpMenuOpen(v => !v)}
+                className="flex items-center gap-1 px-2 py-1 -my-1 rounded-lg text-[11.5px] font-bold text-[#1B3A6B] hover:bg-white border border-transparent hover:border-[#1B3A6B]/15">
+                {selOp!.name}<ChevronDown className={`w-3 h-3 transition-transform ${opMenuOpen ? 'rotate-180' : ''}`} />
+              </button>
+              {opMenuOpen && (
+                <div className="absolute top-full right-0 mt-1 w-56 bg-white rounded-xl border border-gray-200 shadow-lg py-1 z-30">
+                  <p className="text-[9px] font-semibold text-gray-400 px-3 pt-1.5 pb-1">פעולות ב-{selSys!.name}</p>
+                  {selSys!.operations.map(o => {
+                    const on = o.id === selOp!.id;
+                    return (
+                      <button key={o.id} type="button" onClick={() => switchOp(o)}
+                        className={`w-full flex items-center gap-2 px-3 py-2 text-right text-[11px] ${on ? 'bg-[#EEF4FF] font-bold text-[#1B3A6B]' : 'text-gray-700 hover:bg-gray-50'}`}>
+                        {on ? doneCheck('w-3.5 h-3.5') : <span className="w-3.5 h-3.5" />}
+                        <span className="flex-1 truncate">{o.name}</span>
+                        {on && <span className="text-[9px] text-[#1B3A6B]/50">עריכה</span>}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          ) : <span className="text-[11.5px] font-bold text-[#1B3A6B] flex-shrink-0">{selOp!.name}</span>}
+          <span className="flex-1 min-w-0 truncate text-[10.5px] text-gray-500">{summaryText()}</span>
+          {editBtn()}
+        </div>
+        <p className="text-[9px] font-semibold text-gray-400 tracking-widest px-3 pt-3 pb-1">שדה מידע</p>
+      </div>
+    );
+  };
 
   // D — once done, the system + operation columns fold into a bar above the fields
   const compactD = PF_VARIANT === 'd' && !!selSys && !!selOp && !showInstPanel && selInsts.length > 0;
@@ -1105,7 +1190,7 @@ function DynamicFieldPicker({
 
   return (
     <>
-    <div className="flex overflow-hidden" style={{ height: 320 }}>
+    <div className="relative flex overflow-hidden" style={{ height: 320 }}>
 
       {/* ── Col 1: Systems ── */}
       {!compactD && <>
@@ -1122,14 +1207,33 @@ function DynamicFieldPicker({
                 <span className={`flex-1 truncate text-right text-[11px] ${isSel ? 'font-bold text-[#1B3A6B]' : 'font-medium text-gray-600'}`}>{sys.name}</span>
                 <ChevronLeft className={`w-3 h-3 flex-shrink-0 transition-colors ${isSel ? 'text-[#1B3A6B]/50' : 'text-transparent'}`} />
               </button>
+              {PF_VARIANT === 'j' && isSel && everDone && (
+                <div className="pb-2 pr-6 pl-2">
+                  {sys.operations.map(o => {
+                    const on = o.id === selOp?.id;
+                    return (
+                      <button key={o.id} type="button" onClick={() => switchOp(o)}
+                        className={`w-full flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-right text-[10.5px] border-r-2 ${on ? 'border-[#1B3A6B] bg-white font-bold text-[#1B3A6B]' : 'border-gray-200 text-gray-500 hover:text-[#1B3A6B] hover:bg-white'}`}>
+                        <span className="flex-1 leading-snug">{o.name}</span>
+                        {on && selInsts.length > 0 && doneCheck('w-3.5 h-3.5')}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           );
         })}
       </div>
 
       {/* ── Col 2: Operations + parameters ── */}
-      {slimCol2 ? renderSlimCol2() : (
-      <div className="w-80 flex-shrink-0 overflow-y-auto border-l border-gray-100 bg-white">
+      {slimCol2 && renderSlimCol2()}
+      {overlayCol2 && <div className={`absolute top-0 bottom-0 left-0 ${PF_VARIANT === 'l' && slimCol2 ? 'right-[188px]' : 'right-36'} z-[15] bg-white/60`} onClick={() => { if (selInsts.length > 0) setShowInstPanel(false); setHoverRail(false); }} />}
+      {(!slimCol2 || overlayCol2) && (
+      <div className={overlayCol2
+          ? `absolute top-0 bottom-0 ${PF_VARIANT === 'l' && slimCol2 ? 'right-[188px]' : 'right-36'} w-80 z-20 overflow-y-auto bg-white border-l border-gray-200 shadow-[-16px_0_40px_rgba(15,30,60,0.14)]`
+          : 'w-80 flex-shrink-0 overflow-y-auto border-l border-gray-100 bg-white'}
+        onMouseLeave={() => { if (PF_VARIANT === 'l') setHoverRail(false); }}>
         <p className="text-[9px] font-semibold text-gray-400 tracking-widest uppercase px-4 pt-3 pb-2 sticky top-0 bg-white/95 backdrop-blur-sm z-10 border-b border-gray-50">פעולה</p>
         {selSys ? selSys.operations.map((op, idx) => {
           const isOpen = selOp?.id === op.id;
@@ -1242,7 +1346,7 @@ function DynamicFieldPicker({
                     <div className="relative">
                       <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-3 h-3 text-gray-400 pointer-events-none" />
                       <input type="text" value={instSearch} onChange={e => setInstSearch(e.target.value)}
-                        placeholder="חיפוש ישות..." dir="rtl" autoFocus
+                        placeholder="חיפוש ישות..." dir="rtl" autoFocus={!overlayCol2}
                         className="w-full pr-8 pl-3 py-2 text-[11px] bg-white border border-gray-200 rounded-lg focus:outline-none focus:border-[#1B3A6B]/50 focus:ring-1 focus:ring-[#1B3A6B]/15 placeholder-gray-300 text-gray-700" />
                     </div>
                   </div>
@@ -1276,7 +1380,7 @@ function DynamicFieldPicker({
           );
           return (
             <div key={op.id} className={idx > 0 ? 'border-t border-gray-50' : ''}>
-              {isDone && PF_VARIANT === 'a' ? renderDoneA(op, bits) : isDone && PF_VARIANT === 'b' ? renderDoneB(op, bits) : (<>
+              {isDone && (PF_VARIANT === 'a' || R3) ? renderDoneA(op, bits) : isDone && PF_VARIANT === 'b' ? renderDoneB(op, bits) : (<>
               {/* Operation row */}
               <button type="button" onClick={() => pickOp(op)}
                 className={`relative w-full flex items-center gap-2 py-3 pr-4 text-right transition-all duration-150 ${
@@ -1333,7 +1437,7 @@ function DynamicFieldPicker({
             </div>
             <p className="text-[9px] font-semibold text-gray-400 tracking-widest mt-3 -mb-1">שדה מידע</p>
           </div>
-        ) : stripG ? (
+        ) : R3 && slimCol2 && PF_VARIANT !== 'l' ? renderR3Header() : stripG ? (
           <div className="sticky top-0 z-10 bg-white border-b border-gray-100">
             <button type="button" onClick={reopen} className="w-full flex items-center gap-2 px-3 py-2.5 bg-[#F7F9FF] hover:bg-[#EEF4FF] text-right group border-b border-[#1B3A6B]/10">
               {doneCheck()}
