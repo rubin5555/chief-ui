@@ -746,6 +746,9 @@ const DYNAMIC_SYSTEMS = [
   ]},
 ];
 
+// Mockup only: ?pf=a|b|c|d picks how a finished operation collapses in the source-fields picker.
+const PF_VARIANT = (() => { try { return new URLSearchParams(window.location.search).get('pf') ?? 'a'; } catch { return 'a'; } })();
+
 // Fields that expand to show optional sub-fields (used in Col 3 of DynamicFieldPicker)
 const FIELD_CHILDREN: Record<string, string[]> = {
   'שם היחידה':    ['שם מלא', 'שם קצר', 'שם בעברית'],
@@ -851,6 +854,9 @@ function DynamicFieldPicker({
   const [instSearch,   setInstSearch]   = useState('');
   const [showInstPanel, setShowInstPanel] = useState(false);
   const [expandedField, setExpandedField] = useState<string | null>(null);
+  // Variant C: the two steps of an operation (parameters, entities) fold separately
+  const [cParamsOpen, setCParamsOpen] = useState(true);
+  const [cInstOpen, setCInstOpen] = useState(true);
 
   // Per-operation parameters
   const [opParams, setOpParams] = useState<Record<string, { name: string; date: string; quantity: string; question: boolean }>>({});
@@ -874,9 +880,11 @@ function DynamicFieldPicker({
       setShowInstPanel(p => !p);
     } else {
       setSelOp(o); setSelInsts([]); setInstSearch(''); setShowInstPanel(true);
+      setCParamsOpen(true); setCInstOpen(true);
     }
   };
   const toggleInst = (inst: string) => {
+    if (PF_VARIANT === 'c' && selInsts.length === 0) setCParamsOpen(false);
     setSelInsts(prev => prev.includes(inst) ? prev.filter(i => i !== inst) : [...prev, inst]);
   };
 
@@ -892,9 +900,103 @@ function DynamicFieldPicker({
       else toAdd.push({ id: `df-${Date.now()}-${Math.random().toString(36).slice(2)}`, systemId: selSys!.id, systemName: selSys!.name, operationId: selOp!.id, operationName: selOp!.name, instanceName: inst, fieldName: fn, ...(parentPath ? { parentPath } : {}) });
     });
     if (toAdd.length > 0) onAdd(toAdd);
+    // Once the user moves on to the fields, fold the operation away
+    if (PF_VARIANT === 'c') { setCParamsOpen(false); setCInstOpen(false); }
+    else setShowInstPanel(false);
   };
 
   const filteredInsts = selOp ? selOp.instances.filter(i => i.includes(instSearch)) : [];
+
+  // ── Summary of a filled operation (used when it folds away) ──
+  const fmtDate = (v: string) => {
+    if (!v) return '';
+    const [d, t = ''] = v.split('T'); const [, m, dd] = d.split('-');
+    return `\u2066${dd}.${m}${t ? ` ${t}` : ''}\u2069`;
+  };
+  const paramBits = (opId: string): { Icon: LucideIcon; text: string }[] => {
+    const p = getParam(opId);
+    const out: { Icon: LucideIcon; text: string }[] = [];
+    if (p.name) out.push({ Icon: User, text: p.name });
+    if (p.date) out.push({ Icon: CalendarIcon, text: fmtDate(p.date) });
+    if (p.quantity) out.push({ Icon: Hash, text: `כמות ${p.quantity}` });
+    if (p.question) out.push({ Icon: Check, text: 'שאלה: כן' });
+    return out;
+  };
+  const instSummary = () => selInsts.length <= 3 ? selInsts.join(', ') : `${selInsts.slice(0, 2).join(', ')} ועוד ${selInsts.length - 2}`;
+  type Op = typeof DYNAMIC_SYSTEMS[0]['operations'][0];
+  const reopen = () => setShowInstPanel(true);
+
+  // A — summary lines under the operation name + "עריכה"
+  const renderDoneA = (op: Op, bits: { Icon: LucideIcon; text: string }[]) => (
+    <button type="button" onClick={reopen}
+      className="relative w-full text-right py-3 pr-4 pl-3 bg-gradient-to-l from-[#EEF4FF] to-[#F7F9FF] group">
+      <span className="absolute right-0 top-2 bottom-2 w-[3px] rounded-full bg-[#1B3A6B]" />
+      <div className="flex items-center gap-2">
+        <span className="w-4 h-4 rounded-full bg-[#1B3A6B] flex items-center justify-center flex-shrink-0"><Check className="w-2.5 h-2.5 text-white" strokeWidth={3} /></span>
+        <span className="flex-1 truncate text-[12px] font-bold text-[#1B3A6B]">{op.name}</span>
+        <span className="flex items-center gap-1 text-[10px] font-semibold text-[#1B3A6B]/50 group-hover:text-[#1B3A6B] transition-colors flex-shrink-0">
+          <PenLine className="w-3 h-3" />עריכה
+        </span>
+      </div>
+      <div className="mt-1.5 mr-6 space-y-0.5">
+        {bits.length > 0 && <p className="text-[10.5px] text-gray-500 truncate">{bits.map(b => b.text).join('  ·  ')}</p>}
+        <p className="text-[10.5px] text-gray-500 truncate"><span className="font-semibold text-[#1B3A6B]/70">{selInsts.length} ישויות:</span> {instSummary()}</p>
+      </div>
+    </button>
+  );
+
+  // B — values as chips; entity chips can be removed in place
+  const renderDoneB = (op: Op, bits: { Icon: LucideIcon; text: string }[]) => (
+    <div className="relative py-3 pr-4 pl-3 bg-gradient-to-l from-[#EEF4FF] to-[#F7F9FF]">
+      <span className="absolute right-0 top-2 bottom-2 w-[3px] rounded-full bg-[#1B3A6B]" />
+      <button type="button" onClick={reopen} className="w-full flex items-center gap-2 text-right group">
+        <ChevronDown className="w-3.5 h-3.5 flex-shrink-0 text-[#1B3A6B]/40 group-hover:text-[#1B3A6B]" />
+        <span className="flex-1 truncate text-[12px] font-bold text-[#1B3A6B]">{op.name}</span>
+      </button>
+      <div className="mt-2 mr-5 flex flex-wrap gap-1">
+        {bits.map(b => (
+          <button key={b.text} type="button" onClick={reopen}
+            className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-white border border-[#1B3A6B]/15 text-[10px] text-gray-600 hover:border-[#1B3A6B]/40 transition-colors">
+            <b.Icon className="w-2.5 h-2.5 text-[#1B3A6B]/50" />{b.text}
+          </button>
+        ))}
+        {selInsts.map(i => (
+          <span key={i} className="inline-flex items-center gap-1 pr-2 pl-1 py-[3px] rounded-full bg-[#1B3A6B] text-white text-[10px] font-semibold">
+            {i}
+            <button type="button" onClick={() => toggleInst(i)} className="w-3.5 h-3.5 rounded-full hover:bg-white/20 flex items-center justify-center"><X className="w-2.5 h-2.5" /></button>
+          </span>
+        ))}
+      </div>
+    </div>
+  );
+
+  // C — parameters and entities as two steps that fold separately
+  const renderStepsC = (bits: { Icon: LucideIcon; text: string }[], paramsBody: ReactNode, instBody: ReactNode) => {
+    const step = (n: number, label: string, open: boolean, done: boolean, summary: string, toggle: () => void, body: ReactNode) => (
+      <div className={`mx-3 mb-2 rounded-xl border ${open ? 'border-gray-200 bg-white' : 'border-[#1B3A6B]/10 bg-[#F7F9FF]'}`}>
+        <button type="button" onClick={toggle} className="w-full flex items-center gap-2 px-3 py-2 text-right group">
+          {done && !open
+            ? <span className="w-4 h-4 rounded-full bg-[#1B3A6B] flex items-center justify-center flex-shrink-0"><Check className="w-2.5 h-2.5 text-white" strokeWidth={3} /></span>
+            : <span className="w-4 h-4 rounded-full border border-[#1B3A6B]/30 text-[9px] font-bold text-[#1B3A6B]/70 flex items-center justify-center flex-shrink-0">{n}</span>}
+          <span className="text-[11px] font-bold text-gray-700 flex-shrink-0">{label}</span>
+          {!open && <span className="flex-1 min-w-0 truncate text-[10.5px] text-gray-500">{summary}</span>}
+          {open && <span className="flex-1" />}
+          <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform ${open ? 'rotate-180 text-[#1B3A6B]' : 'text-gray-300 group-hover:text-[#1B3A6B]/60'}`} />
+        </button>
+        {open && <div className="border-t border-gray-100">{body}</div>}
+      </div>
+    );
+    return (
+      <div className="pt-2 pb-1">
+        {step(1, 'פרמטרים', cParamsOpen, bits.length > 0, bits.length ? bits.map(b => b.text).join(' · ') : 'לא מולאו', () => setCParamsOpen(v => !v), paramsBody)}
+        {step(2, 'ישויות', cInstOpen, selInsts.length > 0, selInsts.length ? `${selInsts.length} · ${instSummary()}` : 'לא נבחרו', () => setCInstOpen(v => !v),
+          <div className="[&>div]:mx-0 [&>div]:mb-0 [&>div]:border-0 [&>div]:shadow-none [&>div]:rounded-none">{instBody}</div>)}
+      </div>
+    );
+  };
+
+  // D — once done, the system + operation columns fold into a bar above the fields
+  const compactD = PF_VARIANT === 'd' && !!selSys && !!selOp && !showInstPanel && selInsts.length > 0;
 
   // Nested sub-fields: a sub-field that has children of its own folds open like its parent
   const [expandedSubs, setExpandedSubs] = useState<Set<string>>(new Set());
@@ -936,6 +1038,7 @@ function DynamicFieldPicker({
     <div className="flex overflow-hidden" style={{ height: 320 }}>
 
       {/* ── Col 1: Systems ── */}
+      {!compactD && <>
       <div className="w-36 flex-shrink-0 overflow-y-auto border-l border-gray-100 bg-white">
         <p className="text-[9px] font-semibold text-gray-400 tracking-widest uppercase px-4 pt-3 pb-2 sticky top-0 bg-white/95 backdrop-blur-sm border-b border-gray-50">מערכת</p>
         {DYNAMIC_SYSTEMS.map((sys, idx) => {
@@ -966,28 +1069,9 @@ function DynamicFieldPicker({
           const filteredNames = LIST_PEOPLE_POOL.filter(p =>
             nameSearch.trim() === '' || p.name.includes(nameSearch.trim())
           );
-          return (
-            <div key={op.id} className={idx > 0 ? 'border-t border-gray-50' : ''}>
-              {/* Operation row */}
-              <button type="button" onClick={() => pickOp(op)}
-                className={`relative w-full flex items-center gap-2 py-3 pr-4 text-right transition-all duration-150 ${
-                  isOpen ? 'bg-gradient-to-l from-[#EEF4FF] to-[#F7F9FF]' : 'hover:bg-gray-50/70'
-                } ${isOpen && selInsts.length > 0 ? 'pl-9' : 'pl-4'}`}>
-                {isOpen && <span className="absolute right-0 top-2 bottom-2 w-[3px] rounded-full bg-[#1B3A6B]" />}
-                {/* Badge — absolutely at far left */}
-                {isOpen && selInsts.length > 0 && (
-                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[9px] font-bold bg-[#1B3A6B] text-white rounded-full leading-none flex-shrink-0">
-                    {selInsts.length}
-                  </span>
-                )}
-                {/* Chevron */}
-                <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${panelVisible ? 'rotate-180 text-[#1B3A6B]' : isOpen ? 'text-[#1B3A6B]/40' : 'text-gray-300'}`} />
-                {/* Name — always bold */}
-                <span className={`flex-1 truncate text-right text-[12px] font-bold ${isOpen ? 'text-[#1B3A6B]' : 'text-gray-700'}`}>{op.name}</span>
-              </button>
-
-              {/* ── Parameters (shown when operation is clicked/expanded) ── */}
-              {panelVisible && (
+          const isDone = isOpen && !showInstPanel && selInsts.length > 0;
+          const bits = isOpen ? paramBits(op.id) : [];
+          const paramsBody = (
                 <div className="px-3 pb-3 space-y-2.5 bg-white">
 
                   {/* פרמטר א׳: שם (single-select search dropdown) — no label, dropdown first */}
@@ -1079,10 +1163,8 @@ function DynamicFieldPicker({
                   </div>
 
                 </div>
-              )}
-
-              {/* Inline instance picker */}
-              {panelVisible && (
+          );
+          const instBody = (
                 <div className="mx-3 mb-2 rounded-xl overflow-hidden border border-gray-200 bg-white shadow-sm">
                   {/* Search */}
                   <div className="px-3 pt-2.5 pb-2">
@@ -1114,13 +1196,36 @@ function DynamicFieldPicker({
                   </div>
                   {/* Confirm button */}
                   <div className="px-3 pt-2 pb-2.5 border-t border-gray-100">
-                    <button type="button" onClick={() => setShowInstPanel(false)}
+                    <button type="button" onClick={() => { if (PF_VARIANT === 'c') { setCInstOpen(false); setCParamsOpen(false); } else setShowInstPanel(false); }}
                       className={`w-full py-2 rounded-xl text-[11px] font-bold tracking-wide transition-all duration-150 ${selInsts.length > 0 ? 'bg-[#1B3A6B] text-white hover:bg-[#152e54]' : 'bg-gray-100 text-gray-400 cursor-default'}`}>
                       {selInsts.length > 0 ? `אישור  ·  ${selInsts.length} נבחרו` : 'בחר ישות'}
                     </button>
                   </div>
                 </div>
-              )}
+          );
+          return (
+            <div key={op.id} className={idx > 0 ? 'border-t border-gray-50' : ''}>
+              {isDone && PF_VARIANT === 'a' ? renderDoneA(op, bits) : isDone && PF_VARIANT === 'b' ? renderDoneB(op, bits) : (<>
+              {/* Operation row */}
+              <button type="button" onClick={() => pickOp(op)}
+                className={`relative w-full flex items-center gap-2 py-3 pr-4 text-right transition-all duration-150 ${
+                  isOpen ? 'bg-gradient-to-l from-[#EEF4FF] to-[#F7F9FF]' : 'hover:bg-gray-50/70'
+                } ${isOpen && selInsts.length > 0 ? 'pl-9' : 'pl-4'}`}>
+                {isOpen && <span className="absolute right-0 top-2 bottom-2 w-[3px] rounded-full bg-[#1B3A6B]" />}
+                {/* Badge — absolutely at far left */}
+                {isOpen && selInsts.length > 0 && (
+                  <span className="absolute left-2.5 top-1/2 -translate-y-1/2 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[9px] font-bold bg-[#1B3A6B] text-white rounded-full leading-none flex-shrink-0">
+                    {selInsts.length}
+                  </span>
+                )}
+                {/* Chevron */}
+                <ChevronDown className={`w-3.5 h-3.5 flex-shrink-0 transition-transform duration-200 ${panelVisible ? 'rotate-180 text-[#1B3A6B]' : isOpen ? 'text-[#1B3A6B]/40' : 'text-gray-300'}`} />
+                {/* Name — always bold */}
+                <span className={`flex-1 truncate text-right text-[12px] font-bold ${isOpen ? 'text-[#1B3A6B]' : 'text-gray-700'}`}>{op.name}</span>
+              </button>
+              </>)}
+
+              {panelVisible && (PF_VARIANT === 'c' ? renderStepsC(bits, paramsBody, instBody) : <>{paramsBody}{instBody}</>)}
             </div>
           );
         }) : (
@@ -1128,9 +1233,38 @@ function DynamicFieldPicker({
         )}
       </div>
 
+      </>}
+
       {/* ── Col 3: Fields ── */}
       <div className="flex-1 min-w-0 overflow-y-auto border-l border-gray-100 bg-white">
+        {compactD ? (
+          <div className="sticky top-0 z-10 bg-[#F7F9FF] border-b border-[#1B3A6B]/10 px-4 py-3">
+            <div className="flex items-center gap-2">
+              <SystemIcon name={selSys!.name} size="sm" />
+              <span className="text-[11px] font-semibold text-gray-500">{selSys!.name}</span>
+              <ChevronLeft className="w-3 h-3 text-gray-300" />
+              <span className="text-[12px] font-bold text-[#1B3A6B]">{selOp!.name}</span>
+              <span className="flex-1" />
+              <button type="button" onClick={reopen}
+                className="flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10.5px] font-semibold text-[#1B3A6B] border border-[#1B3A6B]/20 bg-white hover:border-[#1B3A6B]/50 transition-colors">
+                <PenLine className="w-3 h-3" />שינוי
+              </button>
+            </div>
+            <div className="mt-2 flex flex-wrap gap-1">
+              {paramBits(selOp!.id).map(b => (
+                <span key={b.text} className="inline-flex items-center gap-1 px-2 py-[3px] rounded-full bg-white border border-[#1B3A6B]/15 text-[10px] text-gray-600">
+                  <b.Icon className="w-2.5 h-2.5 text-[#1B3A6B]/50" />{b.text}
+                </span>
+              ))}
+              {selInsts.map(i => (
+                <span key={i} className="inline-flex items-center px-2 py-[3px] rounded-full bg-[#1B3A6B]/[0.08] text-[#1B3A6B] text-[10px] font-semibold">{i}</span>
+              ))}
+            </div>
+            <p className="text-[9px] font-semibold text-gray-400 tracking-widest mt-3 -mb-1">שדה מידע</p>
+          </div>
+        ) : (
         <p className="text-[9px] font-semibold text-gray-400 tracking-widest uppercase px-3 pt-3 pb-2 sticky top-0 bg-white/95 backdrop-blur-sm border-b border-gray-50">שדה מידע</p>
+        )}
         {selInsts.length > 0 && selOp ? selOp.fields.map(fn => {
           const linked = selInsts.every(inst => isLinked(inst, fn));
           const subFields = FIELD_CHILDREN[fn];
