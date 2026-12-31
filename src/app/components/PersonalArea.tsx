@@ -1,4 +1,4 @@
-import { Info, User, Eye, Send, CheckCircle, Share2, FileText, PenLine, List, Search, Folder, FolderOpen, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, Lock, type LucideIcon} from 'lucide-react';
+import { Info, User, Eye, Send, CheckCircle, Share2, FileText, PenLine, List, Search, Folder, FolderOpen, Trash2, Copy, ChevronDown, ChevronLeft, ChevronRight, GripVertical, Pin, Filter, X, Check, Download, Users, Layers, Network, UserCheck, UserCog, AlertCircle, Bold, Italic, Underline, Strikethrough, Highlighter, AlignRight, AlignCenter, AlignLeft, AlignJustify, ListOrdered, Indent, Outdent, PilcrowRight, PilcrowLeft, Superscript, Paperclip, Table2, PaintBucket, PaintRoller, RemoveFormatting, Plus, Database, RotateCcw, Link2, Sparkles, Paintbrush, Hash, Calendar as CalendarIcon, Type as TypeIcon, Lock, AlertTriangle, ArrowLeft, type LucideIcon} from 'lucide-react';
 import { NetworkResults } from './NetworkResults';
 import { useState, useRef, useEffect, type ReactNode } from 'react';
 import { ImportDropdown } from './ImportDropdown';
@@ -494,7 +494,7 @@ function ContentEditor({
   rows?: number;
 }) {
   const divRef  = useRef<HTMLDivElement>(null);
-  const lastHtml = useRef(value);
+  const lastHtml = useRef<string | null>(value ? null : value);   // null: content still has to be written on mount
   const lastIds  = useRef(new Set(extractChipIds(value)));
   const [dragOver, setDragOver] = useState(false);
 
@@ -603,6 +603,25 @@ function ContentEditor({
 // Compact chip used inside single-line fields (e.g. template name)
 const makeInlineChipHtml = (df: DynamicField): string =>
   `<span data-chip-id="${df.id}" title="${df.systemName} · ${df.operationName}${df.instanceName ? ` · ${df.instanceName}` : ''}" contenteditable="false" style="display:inline-flex;align-items:center;gap:3px;padding:1px 6px 1px 5px;margin:0 2px;background:#EEF4FF;border:1px solid rgba(27,58,107,0.25);border-radius:7px;font-size:12px;color:#1B3A6B;font-weight:600;white-space:nowrap;user-select:none;line-height:1.5;vertical-align:middle">${_DB_ICON_SVG} ${_parentPrefixHtml(df)}${df.fieldName}<button data-chip-remove="${df.id}" contenteditable="false" style="margin-right:3px;opacity:0.4;cursor:pointer;background:none;border:none;color:#1B3A6B;padding:0;line-height:1;font-size:13px;font-family:inherit">×</button></span>`;
+
+/* ── Mockup: a template that is no longer valid (source-system field changed or deleted) ──
+   ?il=a|b|c  how the template looks in the templates list
+   ?id=a|b|c  how the template dialog shows the problems  */
+type FieldIssue = { kind: 'changed'; what: string; from: string; to: string } | { kind: 'deleted' };
+const INV_Q = new URLSearchParams(window.location.search);
+const INV_LIST = (INV_Q.get('il') ?? 'a') as 'a' | 'b' | 'c';
+const INV_DIALOG = (INV_Q.get('id') ?? 'a') as 'a' | 'b' | 'c';
+const issueTone = (i: FieldIssue) => i.kind === 'deleted'
+  ? { bg: '#FEF2F2', border: '#F87171', fg: '#B91C1C', soft: '#FEE2E2' }
+  : { bg: '#FFFBEB', border: '#F59E0B', fg: '#92400E', soft: '#FEF3C7' };
+const issueShort = (i: FieldIssue) => i.kind === 'deleted' ? 'השדה נמחק במערכת המקור' : `${i.what} השתנה במערכת המקור`;
+const _warnSvg = (c: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="${c}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;display:inline-block;vertical-align:middle;margin-left:2px"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></svg>`;
+// Chip as it appears in the document body when its source field has a problem
+const makeIssueChipHtml = (df: DynamicField, issue: FieldIssue): string => {
+  const t = issueTone(issue);
+  const name = issue.kind === 'deleted' ? `<span style="text-decoration:line-through;text-decoration-thickness:1.5px">${df.fieldName}</span>` : df.fieldName;
+  return `<span data-chip-id="${df.id}" data-chip-field="${encodeURIComponent(df.fieldName)}" data-chip-op="${df.operationId}" data-chip-op-name="${encodeURIComponent(df.operationName)}" data-chip-system="${df.systemId}" data-chip-system-name="${encodeURIComponent(df.systemName)}" data-chip-instance="${encodeURIComponent(df.instanceName)}" data-chip-parent="${encodeURIComponent((df.parentPath ?? []).join('\u001f'))}" title="${issueShort(issue)}" contenteditable="false" style="display:inline-flex;align-items:center;gap:3px;padding:3px 8px 3px 6px;background:${t.bg};border:1px ${issue.kind === 'deleted' ? 'dashed' : 'solid'} ${t.border};border-radius:8px;font-size:11px;color:${t.fg};font-weight:600;white-space:nowrap;user-select:none;line-height:1.5;vertical-align:middle">${_warnSvg(t.fg)} ${df.parentPath?.length ? `<span style="font-weight:500;opacity:0.65">${df.parentPath.join(' › ')} › </span>` : ''}${name}<span style="font-weight:500;font-size:9.5px;background:${t.soft};border-radius:5px;padding:0 5px;margin-right:4px">${issue.kind === 'deleted' ? 'נמחק' : 'השתנה'}</span></span>`;
+};
 
 // Single-line input that mixes free text with source-system chips dropped at the caret.
 // While dragging over it, a ghost chip is inserted live into the text at the pointer and pushes the words aside.
@@ -1871,8 +1890,8 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
   };
 
   const templates = [
-    { id: 'template-1', name: 'תבנית פקודה כללית' },
-    { id: 'template-2', name: 'תבנית דוח שבועי' },
+    { id: 'template-1', name: 'תבנית פקודה כללית' } as { id: string; name: string; invalid?: { changed: number; deleted: number } },
+    { id: 'template-2', name: 'תבנית דוח שבועי', invalid: { changed: 2, deleted: 1 } },
     { id: 'template-3', name: 'תבנית הודעה' },
     { id: 'template-4', name: 'תבנית דוח חודשי' },
   ];
@@ -1896,7 +1915,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
     setTClassification(''); setTClassificationTag(''); setTEffectiveDateTime(nowIso()); setTExpiryDateTime('');
     setTPermTarget(null); setTPermMenu(null); setTTemplateFields([]); setTDynTarget(null); setTemplateEditMode(false); setTemplateDuplicateMode(false); setTemplateOriginalName(''); setTemplateDirty(false);
     setTLinkedFields({}); setTDragActive(false); setTDragField(null); setTDropHover(null);
-    setTFieldDesigns({}); setTDesignFieldId(null);
+    setTFieldDesigns({}); setTDesignFieldId(null); setTFieldIssues({});
   };
   const addTTopic = () => { setTTopics(p => [...p, {id:`tt-${Date.now()}`,title:'',sections:[]}]); setTemplateDirty(true); };
   const addTSection = (ti: number) => { setTTopics(p => p.map((t,i) => i!==ti?t:{...t,sections:[...t.sections,{id:`ts-${Date.now()}`,title:'',content:'',subsections:[],permissions:{approvers:[],editors:[]},dynamicFields:[]}]})); setTemplateDirty(true); };
@@ -1925,6 +1944,66 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
   const [tDropHover, setTDropHover] = useState<TLinkKey | null>(null);
   // Folded parent groups in the source-fields panel (key: operation|parent path)
   const [tFoldedGroups, setTFoldedGroups] = useState<Set<string>>(new Set());
+  // Mockup: problems found in the template's source fields (keyed by field id)
+  const [tFieldIssues, setTFieldIssues] = useState<Record<string, FieldIssue>>({});
+  const swapChipInHtml = (html: string, id: string, next: string) => {
+    if (!html.includes(`data-chip-id="${id}"`)) return html;
+    const d = document.createElement('div'); d.innerHTML = html;
+    d.querySelectorAll(`[data-chip-id="${id}"]`).forEach(el => { if (next) el.outerHTML = next; else el.remove(); });
+    return d.innerHTML;
+  };
+  const swapChipEverywhere = (id: string, next: string) => setTTopics(p => p.map(t => ({ ...t, sections: t.sections.map(sec => ({
+    ...sec, content: swapChipInHtml(sec.content, id, next),
+    subsections: sec.subsections.map(ss => ({ ...ss, content: swapChipInHtml(ss.content, id, next) })),
+  })) })));
+  const omitIssue = (id: string) => setTFieldIssues(p => { const n = { ...p }; delete n[id]; return n; });
+  const acceptFieldChange = (id: string) => {
+    const df = tTemplateFields.find(f => f.id === id); const iss = tFieldIssues[id];
+    if (!df || !iss || iss.kind !== 'changed') return;
+    const next = iss.what === 'שם השדה' ? { ...df, fieldName: iss.to } : df;
+    setTTemplateFields(p => p.map(f => f.id === id ? next : f));
+    swapChipEverywhere(id, makeChipHtml(next)); omitIssue(id); setTemplateDirty(true);
+  };
+  const dropIssueField = (id: string) => { swapChipEverywhere(id, ''); removeTField(id); omitIssue(id); setTemplateDirty(true); };
+  const openInvalidTemplate = (name: string) => {
+    const F = (id: string, systemId: string, systemName: string, operationId: string, operationName: string, instanceName: string, fieldName: string, parentPath?: string[]): DynamicField =>
+      ({ id, systemId, systemName, operationId, operationName, instanceName, fieldName, parentPath });
+    const f1 = F('inv-1', 'sys1', 'UniTree', 'op1', 'הבאת יחידת אב', 'יחידה 101', 'שם היחידה');
+    const f2 = F('inv-2', 'sys1', 'UniTree', 'op1', 'הבאת יחידת אב', 'יחידה 101', 'דרגה', ['מפקד היחידה']);
+    const f3 = F('inv-3', 'sys1', 'UniTree', 'op1', 'הבאת יחידת אב', 'יחידה 101', 'שם משפחה', ['מפקד היחידה']);
+    const f4 = F('inv-4', 'sys2', 'Ganttit', 'op3', 'הבאת פרטי פעולה', 'מבצע שחר', 'איזור הפעולה');
+    const f5 = F('inv-5', 'sys2', 'Ganttit', 'op3', 'הבאת פרטי פעולה', 'מבצע שחר', 'תאריך הפעולה');
+    const f6 = F('inv-6', 'sys3', 'LineApp', 'op5', 'הבאת נתוני ציוד', 'מחסן ראשי א׳', 'כמות כלי רכב');
+    const issues: Record<string, FieldIssue> = {
+      'inv-2': { kind: 'changed', what: 'שם השדה', from: 'דרגה', to: 'דרגה צבאית' },
+      'inv-4': { kind: 'deleted' },
+      'inv-6': { kind: 'changed', what: 'סוג השדה', from: 'מספר', to: 'טבלה' },
+    };
+    const c = (df: DynamicField) => issues[df.id] ? makeIssueChipHtml(df, issues[df.id]) : makeChipHtml(df);
+    const perms = () => ({ approvers: [] as PermTag[], editors: [] as PermTag[] });
+    setTTemplateFields([f1, f2, f3, f4, f5, f6]);
+    setTFieldIssues(issues);
+    setTemplateName(name);
+    setSelectedTemplateType('command');
+    setTTopics([
+      { id: 'inv-t1', title: 'מצב היחידה', sections: [
+        { id: 'inv-s1', title: 'פרטי היחידה', content: `היחידה: ${c(f1)}<br>מפקד היחידה: ${c(f2)} ${c(f3)}`, subsections: [], permissions: perms(), dynamicFields: [] },
+        { id: 'inv-s2', title: 'פעילות מבצעית', content: `הפעולה תתקיים באזור ${c(f4)} בתאריך ${c(f5)}`, subsections: [], permissions: perms(), dynamicFields: [] },
+      ] },
+      { id: 'inv-t2', title: 'לוגיסטיקה', sections: [
+        { id: 'inv-s3', title: 'מצב ציוד', content: `כלי רכב זמינים: ${c(f6)}`, subsections: [], permissions: perms(), dynamicFields: [] },
+      ] },
+    ]);
+    setTemplateEditMode(true); setShowNewTemplate(true);
+  };
+  const tIssueIds = Object.keys(tFieldIssues);
+  const tInvDemo = templateEditMode && templateName === 'תבנית דוח שבועי';
+  const focusFirstIssue = () => {
+    const el = document.querySelector(`.tpl-preview [data-chip-id="${tIssueIds[0]}"]`) as HTMLElement | null;
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    el.animate([{ boxShadow: '0 0 0 0 rgba(245,158,11,0.7)' }, { boxShadow: '0 0 0 6px rgba(245,158,11,0)' }], { duration: 900, iterations: 2 });
+  };
   const removeTField = (id: string) => {
     setTTemplateFields(p => p.filter(f => f.id !== id));
     setTFieldDesigns(p => { const n = { ...p }; delete n[id]; return n; });
@@ -2219,16 +2298,58 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                 <div className="bg-white rounded-2xl border border-gray-100 overflow-hidden shadow-sm">
                   {activeSubTab === 'my-templates' && (
                     <div className="max-h-96 overflow-y-auto space-y-0">
-                      {templates.map((t, i) => (
+                      {INV_LIST === 'c' && templates.some(t => t.invalid) && (
+                        <div className="flex items-center gap-2.5 px-4 py-2.5 bg-amber-50 border-b border-amber-200/70 text-amber-800">
+                          <AlertTriangle className="w-4 h-4 flex-shrink-0 text-amber-500" />
+                          <span className="text-xs flex-1"><b>תבנית אחת דורשת עדכון</b> · שדות שהיא שולפת השתנו או נמחקו במערכות המקור, ועד שיתוקנו לא ניתן ליצור ממנה מסמכים</span>
+                        </div>
+                      )}
+                      {[...templates].sort((a, b) => INV_LIST === 'c' ? Number(Boolean(b.invalid)) - Number(Boolean(a.invalid)) : 0).map((t, i, arr) => {
+                        const inv = t.invalid;
+                        const issueCount = inv ? inv.changed + inv.deleted : 0;
+                        const openIt = () => { if (inv) openInvalidTemplate(t.name); else { setTemplateName(t.name); setTemplateEditMode(true); setShowNewTemplate(true); } };
+                        return (
                         <div key={t.id}>
-                          <div onClick={() => { setTemplateName(t.name); setTemplateEditMode(true); setShowNewTemplate(true); }} className="py-4 hover:bg-gray-50/50 px-4 transition-colors cursor-pointer flex items-center justify-between">
-                            <div className="flex items-center gap-3 flex-1">
+                          <div onClick={openIt} className={`py-4 px-4 transition-colors cursor-pointer flex items-center justify-between ${inv && INV_LIST === 'b' ? 'bg-amber-50/70 hover:bg-amber-50 border-r-[3px] border-amber-400' : 'hover:bg-gray-50/50'}`}>
+                            <div className="flex items-center gap-3 flex-1 min-w-0">
                               <button onClick={(e) => { e.stopPropagation(); togglePin(t.id); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
                                 <Pin className={`w-4 h-4 ${pinnedTemplates.has(t.id) ? 'text-[#1B3A6B] fill-[#1B3A6B]' : 'text-gray-400'}`} />
                               </button>
-                              <span className="text-sm text-gray-900">{t.name}</span>
+                              {inv && INV_LIST === 'b' ? (
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-sm text-gray-900">{t.name}</span>
+                                    <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+                                  </div>
+                                  <p className="text-[11.5px] text-amber-800 mt-0.5">
+                                    {inv.changed} שדות השתנו ושדה אחד נמחק במערכת המקור · לא ניתן ליצור ממנה מסמכים
+                                  </p>
+                                </div>
+                              ) : (
+                                <span className="text-sm text-gray-900">{t.name}</span>
+                              )}
+                              {inv && INV_LIST === 'a' && (
+                                <span className="group/inv relative flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-semibold">
+                                  <AlertTriangle className="w-3 h-3" />
+                                  דורשת עדכון
+                                  <span className="pointer-events-none absolute top-full right-0 mt-1.5 px-2.5 py-1.5 rounded-lg bg-gray-900 text-white text-[11px] font-medium whitespace-nowrap shadow-lg opacity-0 group-hover/inv:opacity-100 transition-opacity z-20">
+                                    {issueCount} שדות ממערכות המקור השתנו או נמחקו · לא ניתן ליצור ממנה מסמכים
+                                  </span>
+                                </span>
+                              )}
+                              {inv && INV_LIST === 'c' && (
+                                <span className="flex items-center gap-1.5 text-[11.5px] text-amber-700 font-medium">
+                                  <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                                  {issueCount} חריגות לתיקון
+                                </span>
+                              )}
                             </div>
                             <div className="flex items-center gap-2">
+                              {inv && INV_LIST === 'b' && (
+                                <button onClick={(e) => { e.stopPropagation(); openIt(); }} className="ml-1 px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-800 text-xs font-semibold hover:bg-amber-100 transition-colors">
+                                  עדכון התבנית
+                                </button>
+                              )}
                               <button onClick={(e) => { e.stopPropagation(); setTemplateName(t.name); setTemplateOriginalName(t.name); setTemplateDuplicateMode(true); setShowNewTemplate(true); }} className="p-1 hover:bg-gray-200 rounded transition-colors">
                                 <Copy className="w-4 h-4 text-gray-400" />
                               </button>
@@ -2237,9 +2358,10 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                               </button>
                             </div>
                           </div>
-                          {i < templates.length - 1 && <div className="border-t border-gray-200/50"></div>}
+                          {i < arr.length - 1 && <div className="border-t border-gray-200/50"></div>}
                         </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                   {activeSubTab === 'deleted' && (
@@ -2751,10 +2873,43 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
           >
             {/* ── Header ── */}
             <div ref={tHeaderRef} className="flex-shrink-0 flex items-center justify-between px-8 py-4 bg-white border-b border-gray-100">
-              <h2 className="text-xl font-bold text-gray-900">{templateDuplicateMode ? 'שכפול תבנית' : templateEditMode ? 'עריכת תבנית' : 'תבנית חדשה'}</h2>
+              <div className="flex items-center gap-3">
+                <h2 className="text-xl font-bold text-gray-900">{templateDuplicateMode ? 'שכפול תבנית' : templateEditMode ? 'עריכת תבנית' : 'תבנית חדשה'}</h2>
+                {tInvDemo && INV_DIALOG === 'b' && (tIssueIds.length > 0 ? (
+                  <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-semibold">
+                    <AlertTriangle className="w-3.5 h-3.5" />
+                    התבנית לא תקפה · {tIssueIds.length} חריגות
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-semibold">
+                    <Check className="w-3.5 h-3.5" />
+                    כל החריגות תוקנו
+                  </span>
+                ))}
+              </div>
               <button onClick={() => { setShowNewTemplate(false); resetNewTemplate(); }} className="text-gray-400 hover:text-gray-700 text-xl leading-none">✕</button>
             </div>
 
+            {tInvDemo && INV_DIALOG === 'a' && (tIssueIds.length > 0 ? (
+              <div className="flex-shrink-0 flex items-center gap-3 px-8 py-3 bg-amber-50 border-b border-amber-200">
+                <span className="w-8 h-8 rounded-lg bg-amber-100 flex items-center justify-center flex-shrink-0">
+                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                </span>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-bold text-amber-900">התבנית לא תקפה ולא ניתן ליצור ממנה מסמכים</p>
+                  <p className="text-xs text-amber-800 mt-0.5">{tIssueIds.length} שדות שהתבנית שולפת השתנו או נמחקו במערכות המקור. יש לתקן את כל החריגות ולשמור כדי שהתבנית תחזור לשימוש.</p>
+                </div>
+                <button onClick={focusFirstIssue} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-300 text-amber-900 text-xs font-semibold hover:bg-amber-100 transition-colors flex-shrink-0">
+                  לחריגה הבאה
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            ) : (
+              <div className="flex-shrink-0 flex items-center gap-3 px-8 py-3 bg-emerald-50 border-b border-emerald-200">
+                <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                <p className="text-sm text-emerald-800"><b>כל החריגות תוקנו.</b> שמרו את השינויים כדי שהתבנית תחזור להיות זמינה ליצירת מסמכים.</p>
+              </div>
+            ))}
             {/* ── Top form fields ── */}
             <div className="flex-shrink-0 px-8 py-4 border-b border-gray-100 bg-gray-50/40">
               <div className="grid grid-cols-2 gap-x-8 gap-y-3">
@@ -3021,6 +3176,18 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
 
               {/* Left panel — live document preview */}
               <div className="flex-1 flex flex-col overflow-hidden bg-white">
+              {tInvDemo && INV_DIALOG === 'c' && (tIssueIds.length > 0 ? (
+                <div className="flex-shrink-0 flex items-center gap-2.5 px-4 py-2.5 bg-red-50 border-b border-red-200">
+                  <AlertTriangle className="w-4 h-4 text-red-600 flex-shrink-0" />
+                  <p className="text-xs text-red-800 flex-1"><b>תבנית לא תקפה</b> · {tIssueIds.length} שדות במסמך השתנו או נמחקו במערכת המקור. לא ניתן ליצור מסמכים מהתבנית עד שכולם יתוקנו.</p>
+                  <button onClick={focusFirstIssue} className="text-xs font-semibold text-red-700 hover:underline flex-shrink-0">הצג במסמך</button>
+                </div>
+              ) : (
+                <div className="flex-shrink-0 flex items-center gap-2.5 px-4 py-2.5 bg-emerald-50 border-b border-emerald-200">
+                  <Check className="w-4 h-4 text-emerald-600 flex-shrink-0" />
+                  <p className="text-xs text-emerald-800"><b>כל החריגות תוקנו</b> · שמרו כדי שהתבנית תחזור לשימוש</p>
+                </div>
+              ))}
               {/* Word-style toolbar */}
               <div className="flex-shrink-0 flex items-center gap-0.5 px-3 py-1.5 flex-wrap border-b border-gray-200 bg-[#fafafa]" style={{ direction: 'rtl' }}>
                 <button title="מודגש" className="flex items-center justify-center p-1.5 rounded hover:bg-gray-200 transition-colors text-gray-600" style={{ minWidth: 28, minHeight: 28 }}><Bold className="w-3.5 h-3.5" /></button>
@@ -3056,7 +3223,7 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                 <button title="נקה עיצוב" className="flex items-center justify-center p-1.5 rounded hover:bg-gray-200 transition-colors text-gray-600" style={{ minWidth: 28, minHeight: 28 }}><RemoveFormatting className="w-3.5 h-3.5" /></button>
               </div>
               {/* Scrollable document content */}
-              <div className="flex-1 overflow-y-auto">
+              <div className="tpl-preview flex-1 overflow-y-auto">
                 {tTopics.length === 0 && tAppendices.length === 0 && !tHasEmphasis ? (
                   <div className="flex items-center justify-center h-full">
                     <div className="text-center">
@@ -3163,7 +3330,13 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
             </div>
 
             {/* ── Footer ── */}
-            <div ref={tFooterRef} className="flex-shrink-0 px-8 py-4 border-t border-gray-100 flex justify-end">
+            <div ref={tFooterRef} className="flex-shrink-0 px-8 py-4 border-t border-gray-100 flex items-center justify-end gap-4">
+              {tInvDemo && INV_DIALOG === 'b' && tIssueIds.length > 0 && (
+                <p className="flex-1 flex items-center gap-1.5 text-xs text-amber-800">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-500 flex-shrink-0" />
+                  אפשר לשמור, אבל לא ניתן ליצור מסמכים מהתבנית עד שכל {tIssueIds.length} החריגות יתוקנו
+                </p>
+              )}
               {(() => {
                 const isDupBlocked = templateDuplicateMode && templateName === templateOriginalName;
                 const isEditBlocked = templateEditMode && !templateDirty;
@@ -3263,8 +3436,83 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
               if (!op) { op = { key, name: f.operationName, instance: f.instanceName, fields: [] }; sys.ops.push(op); }
               op.fields.push(f);
             });
+            // Mockup: a field whose source changed or was deleted
+            const issueDetail = (iss: FieldIssue) => iss.kind === 'deleted'
+              ? 'השדה נמחק במערכת המקור ולא יתמלא במסמכים'
+              : `${iss.what === 'שם השדה' ? 'השם' : 'הסוג'} שונה מ"${iss.from}" ל"${iss.to}"`;
+            const focusChip = (id: string) => {
+              const el = document.querySelector(`.tpl-preview [data-chip-id="${id}"]`) as HTMLElement | null;
+              if (!el) return;
+              el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              el.animate([{ boxShadow: '0 0 0 0 rgba(245,158,11,0.7)' }, { boxShadow: '0 0 0 6px rgba(245,158,11,0)' }], { duration: 900, iterations: 2 });
+            };
+            const issueActions = (df: DynamicField, iss: FieldIssue, size: 'md' | 'sm' = 'md') => {
+              const t = issueTone(iss);
+              const pad = size === 'md' ? 'px-2.5 py-1 text-[11px]' : 'px-2 py-0.5 text-[10.5px]';
+              return (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {iss.kind === 'changed' ? (
+                    <button onClick={() => acceptFieldChange(df.id)} className={`${pad} rounded-lg font-semibold text-white transition-colors`} style={{ background: '#1B3A6B' }}>
+                      עדכון לשינוי
+                    </button>
+                  ) : (
+                    <button onClick={() => setShowFieldBankPicker(true)} className={`${pad} rounded-lg font-semibold text-white transition-colors`} style={{ background: '#1B3A6B' }}>
+                      החלפה בשדה אחר
+                    </button>
+                  )}
+                  <button onClick={() => dropIssueField(df.id)} className={`${pad} rounded-lg font-semibold bg-white border transition-colors hover:brightness-95`} style={{ borderColor: t.border, color: t.fg }}>
+                    הסרה מהתבנית
+                  </button>
+                </div>
+              );
+            };
+            const renderIssueCard = (df: DynamicField, iss: FieldIssue, withPath = false) => {
+              const t = issueTone(iss);
+              return (
+                <div key={df.id} className="rounded-xl border px-3 py-2.5 flex flex-col gap-2" style={{ background: t.bg, borderColor: t.border, borderStyle: iss.kind === 'deleted' ? 'dashed' : 'solid' }}>
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: t.fg }} />
+                    <div className="flex-1 min-w-0">
+                      {withPath && <p className="text-[10.5px] text-gray-500 truncate">{df.systemName} · {df.operationName}{df.parentPath?.length ? ` · ${df.parentPath.join(' › ')}` : ''}</p>}
+                      <p className={`text-[13px] font-semibold truncate ${iss.kind === 'deleted' ? 'line-through decoration-[1.5px]' : ''}`} style={{ color: t.fg }}>{df.fieldName}</p>
+                      <p className="text-[11.5px] leading-snug mt-0.5" style={{ color: t.fg }}>{issueDetail(iss)} · <button onClick={() => focusChip(df.id)} className="underline underline-offset-2 font-medium text-[11.5px] leading-snug">הצג במסמך</button></p>
+                    </div>
+                  </div>
+                  {issueActions(df, iss)}
+                </div>
+              );
+            };
             // One draggable field card
-            const renderFieldCard = (df: DynamicField) => (
+            const renderFieldCard = (df: DynamicField): ReactNode => {
+              const iss = tFieldIssues[df.id];
+              if (iss && INV_DIALOG === 'a') return renderIssueCard(df, iss);
+              if (iss && INV_DIALOG === 'b') {
+                const t = issueTone(iss);
+                return (
+                  <div key={df.id} className="rounded-xl border px-3 py-2 flex flex-col gap-1.5" style={{ background: t.bg, borderColor: t.border, borderStyle: iss.kind === 'deleted' ? 'dashed' : 'solid' }}>
+                    <div className="flex items-center gap-2">
+                      <span className={`flex-1 min-w-0 text-[13px] font-semibold truncate ${iss.kind === 'deleted' ? 'line-through decoration-[1.5px]' : ''}`} style={{ color: t.fg }}>{df.fieldName}</span>
+                      <span className="flex-shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold" style={{ background: t.soft, color: t.fg }}>{iss.kind === 'deleted' ? 'נמחק' : 'השתנה'}</span>
+                    </div>
+                    <p className="text-[11px] leading-snug" style={{ color: t.fg }}>{issueDetail(iss)}</p>
+                    {issueActions(df, iss, 'sm')}
+                  </div>
+                );
+              }
+              if (iss && INV_DIALOG === 'c') {
+                const t = issueTone(iss);
+                return (
+                  <button key={df.id} onClick={() => document.getElementById('tpl-issues-top')?.scrollIntoView({ behavior: 'smooth' })}
+                    className="w-full flex items-center gap-2 px-3 py-2.5 rounded-xl border text-right" style={{ background: t.bg, borderColor: t.border, borderStyle: iss.kind === 'deleted' ? 'dashed' : 'solid' }}>
+                    <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" style={{ color: t.fg }} />
+                    <span className={`flex-1 min-w-0 text-[13px] font-semibold truncate ${iss.kind === 'deleted' ? 'line-through decoration-[1.5px]' : ''}`} style={{ color: t.fg }}>{df.fieldName}</span>
+                    <span className="text-[10.5px] flex-shrink-0" style={{ color: t.fg }}>{iss.kind === 'deleted' ? 'נמחק' : 'השתנה'} · לטיפול למעלה</span>
+                  </button>
+                );
+              }
+              return renderPlainFieldCard(df);
+            };
+            const renderPlainFieldCard = (df: DynamicField) => (
               <div key={df.id} title={fieldFullLabel(df)}
                 draggable
                 onDragStart={e => {
@@ -3436,6 +3684,28 @@ export function PersonalArea({ hasPermissions = true, noPermScenario = 'has-env'
                   <>
                     {/* Grouped field list */}
                     <div className="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-5">
+                      {tIssueIds.length > 0 && INV_DIALOG === 'b' && (
+                        <div className="rounded-xl bg-white border border-amber-300 px-3 py-2.5 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                          <div className="flex items-center gap-2">
+                            <AlertTriangle className="w-4 h-4 text-amber-500 flex-shrink-0" />
+                            <span className="text-[13px] font-bold text-gray-900 flex-1">{tIssueIds.length} שדות דורשים טיפול</span>
+                          </div>
+                          <p className="text-[11px] text-gray-500 mt-1 leading-snug">מערכות המקור שינו או מחקו שדות שהתבנית משתמשת בהם. השדות מסומנים ברשימה ובגוף המסמך.</p>
+                        </div>
+                      )}
+                      {tIssueIds.length > 0 && INV_DIALOG === 'c' && (
+                        <div id="tpl-issues-top">
+                          <div className="flex items-center gap-2 mb-2.5">
+                            <AlertTriangle className="w-4 h-4 text-amber-500" />
+                            <span className="text-[13px] font-bold text-amber-800">דורשים טיפול</span>
+                            <span className="flex-1 h-px bg-amber-300/60" />
+                            <span className="text-[10px] font-semibold text-amber-800 bg-amber-100 px-1.5 py-0.5 rounded-full">{tIssueIds.length}</span>
+                          </div>
+                          <div className="flex flex-col gap-2">
+                            {tTemplateFields.filter(f => tFieldIssues[f.id]).map(f => renderIssueCard(f, tFieldIssues[f.id], true))}
+                          </div>
+                        </div>
+                      )}
                       {systems.map(sys => (
                         <div key={sys.id}>
                           {/* System header */}

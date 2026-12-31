@@ -1109,7 +1109,9 @@ const CLASSIFY_TAGS: Record<string, string[]> = {
   'סודי ביותר לשו"ס':  ['תגית א׳', 'תגית ב׳'],
 };
 const DOC_TYPES_FORM     = ['פקודה', 'הוראה', 'מסמך'];
-const TEMPLATES_FORM     = ['תבנית פקודה מבצעית', 'תבנית הוראת נהלים', 'תבנית מדיניות', 'תבנית דוח', 'תבנית חוזר'];
+const TEMPLATES_FORM     = ['תבנית פקודה מבצעית', 'תבנית הוראת נהלים', 'תבנית דוח שבועי', 'תבנית מדיניות', 'תבנית דוח', 'תבנית חוזר'];
+// Mockup: templates that are no longer valid can't be used to create a document
+const TEMPLATES_BLOCKED: Record<string, string> = { 'תבנית דוח שבועי': 'שדות ממערכות המקור השתנו · יש לעדכן את התבנית' };
 const OPERATIVE_FOLDERS  = ['תיקייה מבצעית א׳', 'תיקייה מבצעית ב׳', 'תיקייה מבצעית ג׳'];
 
 const AMAZON_ENTITIES: Record<string, string[]> = {
@@ -1327,8 +1329,9 @@ function DateTimePicker({ value, onChange, placeholder = 'בחר תאריך וש
 }
 
 /* Styled popup select — matches the system CustomSelect design */
-function FSelect({ value, onChange, options, placeholder }: {
+function FSelect({ value, onChange, options, placeholder, blocked }: {
   value: string; onChange: (v: string) => void; options: string[]; placeholder?: string;
+  blocked?: Record<string, string>;   // option -> why it can't be picked
 }) {
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; width: number } | null>(null);
@@ -1365,7 +1368,18 @@ function FSelect({ value, onChange, options, placeholder }: {
       {open && pos && (
         <div ref={dropRef} className="fixed bg-white rounded-2xl shadow-xl border border-gray-100 py-1.5 overflow-y-auto"
           style={{ top: pos.top, left: pos.left, width: pos.width, maxHeight: 240, zIndex: 999999 }} dir="rtl">
-          {options.map(opt => (
+          {options.map(opt => blocked?.[opt] ? (
+            <div key={opt} className="w-full text-right px-4 py-2 cursor-not-allowed" aria-disabled="true">
+              <div className="flex items-center gap-2">
+                <span className="text-sm text-gray-400 flex-1">{opt}</span>
+                <span className="flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10.5px] font-semibold">
+                  <AlertTriangle className="w-3 h-3" />
+                  דורשת עדכון
+                </span>
+              </div>
+              <p className="text-[11px] text-gray-400 mt-0.5">{blocked[opt]}</p>
+            </div>
+          ) : (
             <button key={opt} type="button" onClick={() => { onChange(opt); setOpen(false); }}
               className={`w-full text-right px-4 py-2.5 text-sm transition-colors hover:bg-gray-50 ${value === opt ? 'text-[#1B3A6B] font-medium bg-[#EEF4FF]' : 'text-gray-700'}`}>
               {opt}
@@ -1577,7 +1591,7 @@ export function NewDocModal({ onClose, onSuccess, initialData, title = 'פתיח
             </div>
             <div>
               <FLabel>בחירת תבנית</FLabel>
-              <FSelect value={form.template} onChange={v => upd('template', v)} options={TEMPLATES_FORM} placeholder="בחר תבנית" />
+              <FSelect value={form.template} onChange={v => upd('template', v)} options={TEMPLATES_FORM} blocked={TEMPLATES_BLOCKED} placeholder="בחר תבנית" />
             </div>
             <div className="col-span-2">
               <FLabel>שם המסמך</FLabel>
